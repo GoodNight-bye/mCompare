@@ -1,4 +1,10 @@
-import { BrowserWindow, clipboard, dialog, ipcMain } from 'electron'
+import {
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  type WebContents
+} from 'electron'
 import type {
   BinaryData,
   CompareMode,
@@ -47,8 +53,9 @@ function requireLocation(value: unknown): Location {
 interface IpcDeps {
   ssh: SshManager
   recent: RecentStore
-  getWindow: () => BrowserWindow | null
-  getLaunchRequest: () => LaunchRequest
+  /** Resolve per-window state from the sender, so multiple windows stay isolated. */
+  getWindow: (sender: WebContents) => BrowserWindow | null
+  getLaunchRequest: (sender: WebContents) => LaunchRequest
 }
 
 async function readHead(location: Location, limit: number, ssh: SshManager) {
@@ -59,29 +66,32 @@ async function readHead(location: Location, limit: number, ssh: SshManager) {
 export function registerIpc({ ssh, recent, getWindow, getLaunchRequest }: IpcDeps): void {
   const activeScans = new Map<string, { cancelled: boolean; skips: Set<string> }>()
 
-  ipcMain.handle('app:launch-request', () => getLaunchRequest())
+  ipcMain.handle('app:launch-request', (event) => getLaunchRequest(event.sender))
 
-  ipcMain.handle('dialog:open-file', async () => {
-    const win = getWindow()
-    const result = await dialog.showOpenDialog(win!, {
+  ipcMain.handle('dialog:open-file', async (event) => {
+    const win = getWindow(event.sender)
+    if (!win) throw new Error('窗口不可用')
+    const result = await dialog.showOpenDialog(win, {
       title: '选择要比较的文件',
       properties: ['openFile']
     })
     return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]
   })
 
-  ipcMain.handle('dialog:open-folder', async () => {
-    const win = getWindow()
-    const result = await dialog.showOpenDialog(win!, {
+  ipcMain.handle('dialog:open-folder', async (event) => {
+    const win = getWindow(event.sender)
+    if (!win) throw new Error('窗口不可用')
+    const result = await dialog.showOpenDialog(win, {
       title: '选择要比较的文件夹',
       properties: ['openDirectory']
     })
     return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]
   })
 
-  ipcMain.handle('dialog:confirm', async (_event, options: ConfirmOptions) => {
-    const win = getWindow()
-    const result = await dialog.showMessageBox(win!, {
+  ipcMain.handle('dialog:confirm', async (event, options: ConfirmOptions) => {
+    const win = getWindow(event.sender)
+    if (!win) throw new Error('窗口不可用')
+    const result = await dialog.showMessageBox(win, {
       type: options.danger ? 'warning' : 'question',
       title: options.title || 'mCompare',
       message: options.message,
@@ -94,9 +104,10 @@ export function registerIpc({ ssh, recent, getWindow, getLaunchRequest }: IpcDep
     return result.response === 0
   })
 
-  ipcMain.handle('dialog:confirm-three', async (_event, options: ConfirmOptions) => {
-    const win = getWindow()
-    const result = await dialog.showMessageBox(win!, {
+  ipcMain.handle('dialog:confirm-three', async (event, options: ConfirmOptions) => {
+    const win = getWindow(event.sender)
+    if (!win) throw new Error('窗口不可用')
+    const result = await dialog.showMessageBox(win, {
       type: 'warning',
       title: options.title || 'mCompare',
       message: options.message,
@@ -193,7 +204,7 @@ export function registerIpc({ ssh, recent, getWindow, getLaunchRequest }: IpcDep
   ipcMain.handle(
     'folder:scan',
     async (
-      _event,
+      event,
       rawLeft: unknown,
       rawRight: unknown,
       mode: CompareMode,
@@ -209,7 +220,7 @@ export function registerIpc({ ssh, recent, getWindow, getLaunchRequest }: IpcDep
         skips: new Set(normalizeSkipPaths(skipPaths))
       }
       activeScans.set(id, control)
-      const win = getWindow()
+      const win = getWindow(event.sender)
       const buffers: Record<'left' | 'right', ScanProgressEntry[]> = { left: [], right: [] }
       const current: Record<'left' | 'right', string> = { left: '', right: '' }
       const finished: Record<'left' | 'right', boolean> = { left: false, right: false }

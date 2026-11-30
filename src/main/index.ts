@@ -6,67 +6,47 @@ import {
   type MenuItemConstructorOptions
 } from 'electron'
 import path from 'node:path'
-import fs from 'node:fs'
 import { SshManager } from './ssh'
 import { RecentStore } from './recent'
 import { registerIpc } from './ipc'
+import { isNewWindowLaunch, parseLaunch } from './launch'
 import type { LaunchRequest } from '../shared/types'
 
-let mainWindow: BrowserWindow | null = null
-let launchRequest: LaunchRequest = { kind: 'none', paths: [] }
+interface WindowState {
+  launchRequest: LaunchRequest
+  rendererReady: boolean
+  allowClose: boolean
+  queuedLaunches: LaunchRequest[]
+}
+
+const windows = new Map<number, WindowState>()
+let lastWindow: BrowserWindow | null = null
 let ssh: SshManager | null = null
-let rendererReady = false
-let allowClose = false
-const queuedLaunches: LaunchRequest[] = []
+let pendingLaunches: LaunchRequest[] = []
 
-function parseLaunch(argv: string[]): LaunchRequest {
-  const candidates: string[] = []
-  const appPath = path.resolve(app.getAppPath())
+function parseOptions(): { appPath: string; execPath: string } {
+  return { appPath: app.getAppPath(), execPath: process.execPath }
+}
 
-  for (const raw of argv.slice(1)) {
-    if (!raw || raw.startsWith('-')) continue
-    let resolved: string
-    try {
-      resolved = path.resolve(raw)
-    } catch {
-      continue
-    }
-    if (resolved === appPath) continue
-    if (resolved === path.resolve(process.execPath)) continue
-    try {
-      const st = fs.statSync(resolved)
-      if (st.isFile() || st.isDirectory()) candidates.push(resolved)
-    } catch {
-      /* not a real path (dev flags etc.) */
-    }
-  }
+function targetWindow(): BrowserWindow | null {
+  const focused = BrowserWindow.getFocusedWindow()
+  if (focused && !focused.isDestroyed()) return focused
+  if (lastWindow && !lastWindow.isDestroyed()) return lastWindow
+  return BrowserWindow.getAllWindows().find((win) => !win.isDestroyed()) ?? null
+}
 
-  const unique = candidates.slice(0, 2)
-  if (unique.length === 0) return { kind: 'none', paths: [] }
-  if (unique.length === 1) {
-    try {
-      return {
-        kind: fs.statSync(unique[0]).isDirectory() ? 'folder' : 'file',
-        paths: unique
-      }
-    } catch {
-      return { kind: 'none', paths: [] }
-    }
-  }
-  try {
-    const leftDir = fs.statSync(unique[0]).isDirectory()
-    const rightDir = fs.statSync(unique[1]).isDirectory()
-    if (leftDir !== rightDir) return { kind: 'none', paths: unique }
-    return { kind: leftDir ? 'folder' : 'file', paths: unique }
-  } catch {
-    return { kind: 'none', paths: [] }
+function sendLaunch(win: BrowserWindow, request: LaunchRequest): void {
+  const state = windows.get(win.webContents.id)
+  if (!state) return
+  if (state.rendererReady && !win.webContents.isDestroyed()) {
+    win.webContents.send('app:launch', request)
+  } else {
+    state.queuedLaunches.push(request)
   }
 }
 
-function createWindow(): void {
-  rendererReady = false
-  allowClose = false
-  mainWindow = new BrowserWindow({
+function createWindow(launchRequest: LaunchRequest = { kind: 'none', paths: [] }): BrowserWindow {
+  const win = new BrowserWindow({
     width: 1500,
     height: 940,
     minWidth: 980,
@@ -82,37 +62,51 @@ function createWindow(): void {
       sandbox: false
     }
   })
+  const webContentsId = win.webContents.id
+  const state: WindowState = {
+    launchRequest,
+    rendererReady: false,
+    allowClose: false,
+    queuedLaunches: pendingLaunches.splice(0)
+  }
+  windows.set(webContentsId, state)
+  lastWindow = win
 
-  mainWindow.once('ready-to-show', () => mainWindow?.show())
-  mainWindow.on('close', (event) => {
-    if (allowClose || !rendererReady) return
-    if (!mainWindow || mainWindow.webContents.isDestroyed()) return
+  win.once('ready-to-show', () => {
+    if (!win.isDestroyed()) win.show()
+  })
+  win.on('focus', () => {
+    lastWindow = win
+  })
+  win.on('close', (event) => {
+    if (state.allowClose || !state.rendererReady) return
+    if (win.webContents.isDestroyed()) return
     event.preventDefault()
-    mainWindow.webContents.send('app:close-request')
+    win.webContents.send('app:close-request')
   })
-  mainWindow.on('closed', () => {
-    mainWindow = null
+  win.on('closed', () => {
+    windows.delete(webContentsId)
+    if (lastWindow === win) lastWindow = null
   })
 
-  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  mainWindow.webContents.on('will-navigate', (event) => event.preventDefault())
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', (event) => event.preventDefault())
 
   // A crashed/hung renderer must not leave an unclosable window.
-  mainWindow.webContents.on('render-process-gone', () => {
-    rendererReady = false
-    allowClose = true
+  win.webContents.on('render-process-gone', () => {
+    state.rendererReady = false
+    state.allowClose = true
   })
-  mainWindow.webContents.on('unresponsive', () => {
-    allowClose = true
+  win.webContents.on('unresponsive', () => {
+    state.allowClose = true
   })
-  mainWindow.on('responsive', () => {
-    if (rendererReady) allowClose = false
+  win.on('responsive', () => {
+    if (state.rendererReady) state.allowClose = false
   })
 
   // Native edit menu for path/filter inputs. Monaco manages its own context menu.
-  mainWindow.webContents.on('context-menu', (_event, params) => {
-    if (!params.isEditable || !mainWindow) return
-    const win = mainWindow
+  win.webContents.on('context-menu', (_event, params) => {
+    if (!params.isEditable) return
     void win.webContents
       .executeJavaScript(
         `(() => {
@@ -139,10 +133,47 @@ function createWindow(): void {
   })
 
   if (process.env['ELECTRON_RENDERER_URL']) {
-    void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    void win.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
-    void mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
+    void win.loadFile(path.join(__dirname, '../renderer/index.html'))
   }
+  return win
+}
+
+function setupJumpList(): void {
+  if (process.platform !== 'win32') return
+  // The portable bootstrapper locks its temp extraction directory, so a
+  // second launch would wait instead of forwarding arguments. Jump-list tasks
+  // are therefore only registered for installed/unpacked builds.
+  if (!app.isPackaged || process.env['PORTABLE_EXECUTABLE_FILE']) return
+  const program = process.execPath
+  const args = (flags: string): string => flags
+  app.setUserTasks([
+    {
+      program,
+      arguments: args('--new-window'),
+      title: '新建窗口',
+      description: '打开一个新的 mCompare 窗口',
+      iconPath: program,
+      iconIndex: 0
+    },
+    {
+      program,
+      arguments: args('--new-window --new-file'),
+      title: '新建文件对比',
+      description: '在新窗口中开始文件对比',
+      iconPath: program,
+      iconIndex: 0
+    },
+    {
+      program,
+      arguments: args('--new-window --new-folder'),
+      title: '新建文件夹对比',
+      description: '在新窗口中开始文件夹对比',
+      iconPath: program,
+      iconIndex: 0
+    }
+  ])
 }
 
 const gotLock = app.requestSingleInstanceLock()
@@ -151,49 +182,72 @@ if (!gotLock) {
   app.quit()
 } else {
   app.on('second-instance', (_event, argv) => {
-    const request = parseLaunch(argv)
-    if (request.kind !== 'none') {
-      if (mainWindow && rendererReady) {
-        mainWindow.webContents.send('app:launch', request)
-      } else {
-        queuedLaunches.push(request)
-      }
+    const request = parseLaunch(argv, parseOptions())
+    const newWindow = isNewWindowLaunch(argv)
+
+    if (!app.isReady()) {
+      if (request.kind !== 'none') pendingLaunches.push(request)
+      return
     }
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.show()
-      mainWindow.focus()
+    if (newWindow) {
+      createWindow(request)
+      return
     }
+    const target = targetWindow()
+    if (!target) {
+      if (request.kind !== 'none') pendingLaunches.push(request)
+      return
+    }
+    if (request.kind !== 'none') sendLaunch(target, request)
+    if (target.isMinimized()) target.restore()
+    target.show()
+    target.focus()
   })
 
   app.whenReady().then(() => {
-    launchRequest = parseLaunch(process.argv)
+    if (process.platform === 'win32') {
+      app.setAppUserModelId('com.mcompare.app')
+      setupJumpList()
+    }
+
     ssh = new SshManager()
     const recent = new RecentStore()
     registerIpc({
       ssh,
       recent,
-      getWindow: () => mainWindow,
-      getLaunchRequest: () => launchRequest
+      getWindow: (sender) => {
+        const win = BrowserWindow.fromWebContents(sender)
+        return win && !win.isDestroyed() ? win : null
+      },
+      getLaunchRequest: (sender) =>
+        windows.get(sender.id)?.launchRequest ?? { kind: 'none', paths: [] }
     })
 
-    ipcMain.on('app:renderer-ready', () => {
-      rendererReady = true
-      if (!mainWindow) return
-      if (mainWindow.webContents.isDestroyed()) return
-      const pending = queuedLaunches.splice(0)
-      for (const request of pending) {
-        mainWindow.webContents.send('app:launch', request)
+    ipcMain.on('app:renderer-ready', (event) => {
+      const state = windows.get(event.sender.id)
+      if (!state) return
+      state.rendererReady = true
+      const win = BrowserWindow.fromWebContents(event.sender)
+      if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return
+      for (const request of state.queuedLaunches.splice(0)) {
+        win.webContents.send('app:launch', request)
       }
     })
 
-    ipcMain.on('app:close-window', () => {
-      allowClose = true
-      mainWindow?.close()
+    ipcMain.on('app:close-window', (event) => {
+      const state = windows.get(event.sender.id)
+      const win = BrowserWindow.fromWebContents(event.sender)
+      if (!state || !win || win.isDestroyed()) return
+      state.allowClose = true
+      win.close()
+    })
+
+    ipcMain.on('app:new-window', () => {
+      if (app.isReady()) createWindow()
     })
 
     Menu.setApplicationMenu(null)
-    createWindow()
+    createWindow(parseLaunch(process.argv, parseOptions()))
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()

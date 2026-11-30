@@ -35,6 +35,9 @@ const api: AppApi = {
   closeWindow: () => {
     ipcRenderer.send('app:close-window')
   },
+  newWindow: () => {
+    ipcRenderer.send('app:new-window')
+  },
   openLocalFile: () => ipcRenderer.invoke('dialog:open-file') as Promise<string | null>,
   openLocalFolder: () => ipcRenderer.invoke('dialog:open-folder') as Promise<string | null>,
   readFile: (location: Location) =>
