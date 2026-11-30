@@ -182,6 +182,13 @@ select {
   color: var(--text);
 }
 
+.home-tab {
+  background: transparent;
+  font: inherit;
+  color: var(--muted);
+  padding: 0 10px;
+}
+
 .tab.active {
   background: var(--panel-2);
   border-color: var(--border);

@@ -145,6 +145,7 @@ export interface AppApi {
   rendererReady(): void
   onCloseRequest(cb: () => void): () => void
   closeWindow(): void
+  newWindow(): void
   openLocalFile(): Promise<string | null>
   openLocalFolder(): Promise<string | null>
   readFile(location: Location): Promise<ReadFileResult>

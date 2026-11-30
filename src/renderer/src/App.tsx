@@ -120,7 +120,13 @@ export default function App(): JSX.Element {
 
   const handleLaunch = useCallback(
     (request: LaunchRequest) => {
-      if (request.kind === 'none' || request.paths.length === 0) return
+      if (request.kind === 'none') return
+      if (request.paths.length === 0) {
+        // Jump-list tasks such as "新建文件对比" open an empty tab.
+        if (request.kind === 'file') newFileTab()
+        else newFolderTab()
+        return
+      }
       const locations: Location[] = request.paths.map((item) => ({ kind: 'local', path: item }))
       const currentTabs = tabsRef.current
       const active = currentTabs.find((tab) => tab.id === activeIdRef.current)
@@ -303,10 +309,19 @@ export default function App(): JSX.Element {
             }
           })
         }
+      } else if (key === 'n' && event.shiftKey) {
+        event.preventDefault()
+        window.api.newWindow()
       } else if (event.key === 'Tab') {
         const current = tabsRef.current
-        if (current.length < 2) return
+        if (current.length === 0) return
         event.preventDefault()
+        if (!activeIdRef.current) {
+          const next = current[event.shiftKey ? current.length - 1 : 0]
+          setActiveId(next.id)
+          return
+        }
+        if (current.length < 2) return
         const index = current.findIndex((tab) => tab.id === activeIdRef.current)
         const next = current[(index + (event.shiftKey ? -1 : 1) + current.length) % current.length]
         setActiveId(next.id)
@@ -316,6 +331,8 @@ export default function App(): JSX.Element {
     return () => window.removeEventListener('keydown', handler, true)
   }, [closeTab, newFileTab, newFolderTab, notify])
 
+  const showWelcome = tabs.length === 0 || activeId === ''
+
   return (
     <div className="app" data-theme={theme}>
       <header className="app-header">
@@ -324,6 +341,17 @@ export default function App(): JSX.Element {
           <span className="brand-name">mCompare</span>
         </div>
         <div className="tab-strip">
+          {tabs.length > 0 && (
+            <button
+              type="button"
+              className={'tab home-tab' + (activeId === '' ? ' active' : '')}
+              onClick={() => setActiveId('')}
+              title="返回首页，开始新的对比"
+            >
+              <span className="tab-icon">⌂</span>
+              <span className="tab-label">首页</span>
+            </button>
+          )}
           {tabs.map((tab) => (
             <div
               key={tab.id}
@@ -366,6 +394,13 @@ export default function App(): JSX.Element {
           <button className="btn" onClick={() => setHistoryOpen(true)} title="最近对比历史">
             <span className="btn-mark">◷</span> 历史
           </button>
+          <button
+            className="btn icon"
+            onClick={() => window.api.newWindow()}
+            title="新建窗口，用于并行处理另一个对比任务 (Ctrl+Shift+N)"
+          >
+            ⧉
+          </button>
           <button className="btn icon" onClick={toggleTheme} title="切换深浅主题">
             {theme === 'dark' ? '☀' : '☾'}
           </button>
@@ -373,7 +408,7 @@ export default function App(): JSX.Element {
       </header>
 
       <main className="app-main">
-        {tabs.length === 0 ? (
+        {showWelcome && (
           <Welcome
             onCreateFile={() => newFileTab()}
             onCreateFolder={() => newFolderTab()}
@@ -383,48 +418,47 @@ export default function App(): JSX.Element {
             onOpenRecent={openRecent}
             onOpenHistory={() => setHistoryOpen(true)}
           />
-        ) : (
-          tabs.map((tab) => (
-            <section
-              key={tab.id}
-              className={'tab-panel' + (tab.id === activeId ? ' active' : '')}
-            >
-              {tab.kind === 'file' ? (
-                <FileCompareTab
-                  tab={tab}
-                  active={tab.id === activeId}
-                  theme={theme}
-                  connections={connections}
-                  onChange={(patch) => updateTab(tab.id, patch)}
-                  onManageConnections={() => setConnModal(true)}
-                  onDirtyChange={(value) =>
-                    setDirty((prev) =>
-                      prev[tab.id] === value ? prev : { ...prev, [tab.id]: value }
-                    )
-                  }
-                  registerSave={(fn) => registerSave(tab.id, fn)}
-                  onRemember={(leftLoc, rightLoc) => {
-                    void remember('file', leftLoc, rightLoc)
-                  }}
-                  notify={notify}
-                />
-              ) : (
-                <FolderCompareTab
-                  tab={tab}
-                  active={tab.id === activeId}
-                  connections={connections}
-                  onChange={(patch) => updateTab(tab.id, patch)}
-                  onOpenFile={openFileFromFolder}
-                  onManageConnections={() => setConnModal(true)}
-                  onRemember={(leftLoc, rightLoc) => {
-                    void remember('folder', leftLoc, rightLoc)
-                  }}
-                  notify={notify}
-                />
-              )}
-            </section>
-          ))
         )}
+        {tabs.map((tab) => (
+          <section
+            key={tab.id}
+            className={'tab-panel' + (tab.id === activeId ? ' active' : '')}
+          >
+            {tab.kind === 'file' ? (
+              <FileCompareTab
+                tab={tab}
+                active={tab.id === activeId}
+                theme={theme}
+                connections={connections}
+                onChange={(patch) => updateTab(tab.id, patch)}
+                onManageConnections={() => setConnModal(true)}
+                onDirtyChange={(value) =>
+                  setDirty((prev) =>
+                    prev[tab.id] === value ? prev : { ...prev, [tab.id]: value }
+                  )
+                }
+                registerSave={(fn) => registerSave(tab.id, fn)}
+                onRemember={(leftLoc, rightLoc) => {
+                  void remember('file', leftLoc, rightLoc)
+                }}
+                notify={notify}
+              />
+            ) : (
+              <FolderCompareTab
+                tab={tab}
+                active={tab.id === activeId}
+                connections={connections}
+                onChange={(patch) => updateTab(tab.id, patch)}
+                onOpenFile={openFileFromFolder}
+                onManageConnections={() => setConnModal(true)}
+                onRemember={(leftLoc, rightLoc) => {
+                  void remember('folder', leftLoc, rightLoc)
+                }}
+                notify={notify}
+              />
+            )}
+          </section>
+        ))}
       </main>
 
       {connModal && (
