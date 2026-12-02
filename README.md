@@ -174,8 +174,32 @@ npm run dist
 
 > 便携版的启动器会把程序解压到临时目录并锁定该目录，因此再次启动便携版 exe 会等待而不是转发参数。便携版请使用顶栏 `⧉` / `Ctrl+Shift+N` 新开窗口；任务栏右键的“新建窗口 / 新建文件对比 / 新建文件夹对比”由安装版（或未加锁的 unpacked 版本）提供。
 
-> Ubuntu 22.04 运行 AppImage 若提示缺少 FUSE，可安装 `libfuse2`，或直接解压/使用 `tar.gz`：
-> `tar -xzf mCompare-<version>-linux-x64.tar.gz && ./mcompare`
+> Ubuntu/Linux 运行依赖：`libasound2` 和一款中文字体（推荐 `fonts-noto-cjk`，否则界面中文可能显示为方块）。AppImage 还需要 `libfuse2`，或改用 `tar.gz`。可执行：
+>
+> ```bash
+> bash scripts/install-linux-deps.sh
+> ```
+>
+> 使用 tar.gz：
+>
+> ```bash
+> tar -xzf mCompare-<version>-linux-x64.tar.gz
+> ./mCompare-<version>-linux-x64/mcompare
+> ```
+
+### 在 WSL（Ubuntu 22.04 + WSLg）中使用
+
+需要 Windows 11 的 WSLg 图形支持。安装依赖、解压并运行：
+
+```bash
+cd /mnt/d/code/mine/mCompare
+bash scripts/install-linux-deps.sh          # 可选：安装 libasound2 / fonts-noto-cjk / libfuse2
+mkdir -p ~/mcompare-app
+tar -xzf release/mCompare-0.2.0-linux-x64.tar.gz -C ~/mcompare-app
+~/mcompare-app/mCompare-0.2.0-linux-x64/mcompare
+```
+
+WSL 里如果遇到 Electron 沙箱错误，可在命令后加 `--no-sandbox`（仅建议在个人 WSL 测试环境使用）。
 
 > `electron-builder` 首次打包可能需要联网下载平台打包工具；网络受限时可配置镜像后重试。
 > 当前未配置代码签名，首次运行 Windows 便携版时 SmartScreen 可能提示“未知发布者”，选择“仍要运行”即可。
@@ -256,6 +280,7 @@ src/
     pathUtils.ts 跳过路径规范化与匹配
   **/*.test.ts   Vitest 测试，与源码同目录
 scripts/
+  install-linux-deps.sh           Ubuntu 运行依赖（libasound2 / 中文字体 / libfuse2）
   install-context-menu.ps1 / uninstall-context-menu.ps1
 samples/         演示文件
 ```
@@ -280,6 +305,7 @@ samples/         演示文件
 - 命令行同时传入一个文件和一个文件夹时不会自动打开（文件对比与文件夹对比是两种模式）。
 - 任务栏右键的“新建窗口”等入口依赖 Windows Jump List，目前只在 Windows 安装版/unpacked 版注册；Windows 便携版启动器无法并行启动第二个进程，请使用顶栏 `⧉`、`Ctrl+Shift+N` 或“首页”内的新建入口。Linux 不受影响，可正常使用应用内新窗口。
 - Linux 产物为 AppImage 和 tar.gz；Ubuntu 22.04 运行 AppImage 可能需要安装 `libfuse2`。
+- Linux/WSL 必须装有中文字体（如 `fonts-noto-cjk`），否则中文界面会显示为方块或乱码；这是系统字体问题，不是文本编码问题。
 - 为兼容 Electron 45，Linux 打包跳过 ssh2 的可选原生加速模块 `cpu-features`，ssh2 会自动回退到纯 JS 实现，不影响 SSH 功能。
 - 已在 WSL2 + WSLg 的 Ubuntu 22.04 上验证：源码运行、AppImage（`--appimage-extract-and-run`）和 tar.gz 版本均可启动，Linux 本地路径使用 `/`。
 - Linux 暂未集成文件管理器右键菜单；Windows 的 Jump List/资源管理器集成不适用于 Linux。

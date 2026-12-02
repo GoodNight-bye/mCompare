@@ -7,6 +7,7 @@
 ### Added
 
 - 支持 Ubuntu/Linux：本地路径分隔符、文件选择提示和命令行按平台适配；新增 AppImage/tar.gz 产物。
+- 新增 `scripts/install-linux-deps.sh` 和 Linux/WSL 使用说明；中文字体缺失时界面会显示方块，安装 `fonts-noto-cjk` 即可。
 - 双平台发布：推送 `v*` 标签时 GitHub Actions 同时构建 Windows 与 Ubuntu 产物并附加到同一个 Release。
 - 文件夹对比新增“首页”入口：无需关闭已有标签页即可回到欢迎页开始新的对比。
 - 多窗口：顶栏 `⧉` / `Ctrl+Shift+N` 可新开窗口，并行处理多个对比任务。
