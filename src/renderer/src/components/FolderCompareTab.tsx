@@ -372,7 +372,7 @@ export default function FolderCompareTab({
     setSelected(node.relPath)
     const isDir = node.type === 'dir'
     const items: MenuEntry[] = []
-    if (!isDir && node.left && node.right) {
+    if (!isDir && (node.left || node.right)) {
       items.push({ type: 'item', label: '对比', onClick: () => openRow(node) })
     }
     if (node.left) {
@@ -462,13 +462,10 @@ export default function FolderCompareTab({
       return
     }
     if (!tab.left || !tab.right) return
-    if (node.left && node.right) {
+    // One-sided files (added/deleted) open normally; the missing side is
+    // shown as empty and can be created by saving.
+    if (node.left || node.right) {
       onOpenFile(tab.left, tab.right, node.relPath)
-    } else {
-      notify(
-        node.left ? '该文件只存在于左侧，先复制到右侧再比较' : '该文件只存在于右侧，先复制到左侧再比较',
-        'info'
-      )
     }
   }
 

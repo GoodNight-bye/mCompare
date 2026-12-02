@@ -118,7 +118,9 @@ export default function HexCompare({ left, right, active }: Props): JSX.Element 
           <span className="sep">·</span>
           差异行 <b>{diffRows.length}</b>
           <span className="sep">·</span>
-          左侧 {formatSize(left.data.size)} / 右侧 {formatSize(right.data.size)}
+          左侧 {formatSize(left.data.size)}
+          {left.data.missing ? '（不存在）' : ''} / 右侧 {formatSize(right.data.size)}
+          {right.data.missing ? '（不存在）' : ''}
         </div>
         <div className="toolbar-spacer" />
         <button className="btn tiny" onClick={() => goDiff(-1)} title="上一处 (Shift+F7)">

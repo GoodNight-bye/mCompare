@@ -20,6 +20,7 @@ interface Props {
   onDirtyChange: (dirty: boolean) => void
   registerSave: (fn: (() => Promise<void>) | null) => void
   onReload: () => void
+  onSaved?: () => void
   notify: Notify
 }
 
@@ -62,8 +63,18 @@ function lineSignatures(lines: string[], language: string): string[] {
 }
 
 export default function TextDiff(props: Props): JSX.Element {
-  const { left, right, active, theme, onDirtyChange, registerSave, onReload, notify, reloadToken } =
-    props
+  const {
+    left,
+    right,
+    active,
+    theme,
+    onDirtyChange,
+    registerSave,
+    onReload,
+    onSaved,
+    notify,
+    reloadToken
+  } = props
   const hostRef = useRef<HTMLDivElement | null>(null)
   const editorRef = useRef<monaco.editor.IStandaloneDiffEditor | null>(null)
   const needsCollapseRef = useRef(false)
@@ -77,8 +88,8 @@ export default function TextDiff(props: Props): JSX.Element {
   const savedRef = useRef({ left: left.data.text, right: right.data.text })
   const leftLocKey = locKey(left.location)
   const rightLocKey = locKey(right.location)
-  const callbacksRef = useRef({ onDirtyChange, registerSave, notify })
-  callbacksRef.current = { onDirtyChange, registerSave, notify }
+  const callbacksRef = useRef({ onDirtyChange, registerSave, notify, onSaved })
+  callbacksRef.current = { onDirtyChange, registerSave, notify, onSaved }
 
   const [dirtyLeft, setDirtyLeft] = useState(false)
   const [dirtyRight, setDirtyRight] = useState(false)
@@ -267,6 +278,7 @@ export default function TextDiff(props: Props): JSX.Element {
       syncDirty()
       if (failed && failed.status === 'rejected') throw failed.reason
       callbacksRef.current.notify('文件已保存', 'success')
+      callbacksRef.current.onSaved?.()
     }
 
     const copyTo = async (target: 'left' | 'right'): Promise<void> => {

@@ -81,7 +81,7 @@ export default function FolderTree({
                     ←
                   </button>
                 )}
-                {!isDir && node.left && node.right && (
+                {!isDir && (node.left || node.right) && (
                   <button className="btn tiny" disabled={busy} onClick={() => onOpen(node)}>
                     对比
                   </button>
