@@ -336,9 +336,10 @@ export default function App(): JSX.Element {
   return (
     <div className="app" data-theme={theme}>
       <header className="app-header">
-        <div className="brand">
+        <div className="brand" title={`mCompare v${__APP_VERSION__}`}>
           <span className="brand-logo">m</span>
           <span className="brand-name">mCompare</span>
+          <span className="brand-version">v{__APP_VERSION__}</span>
         </div>
         <div className="tab-strip">
           {tabs.length > 0 && (

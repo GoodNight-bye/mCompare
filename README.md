@@ -98,6 +98,24 @@
 
 ![最近对比历史](docs/screenshots/history.png)
 
+## 版本号
+
+- 采用 SemVer：`MAJOR.MINOR.PATCH`。当前处于 `0.x` 阶段：新增功能升 `MINOR`，修复升 `PATCH`。
+- 版本号的唯一来源是 `package.json`，构建时注入界面，左上角显示 `mCompare vX.Y.Z`。
+- 每个发布版本在 `CHANGELOG.md` 记录变更，并在合入 `main` 后打 git tag（如 `v0.2.0`）。
+- 打包文件名自动带上版本号，不需要手工改 README 或配置。
+
+发布流程：
+
+```bash
+# 1. 修改 package.json 版本并更新 CHANGELOG（或使用 npm version minor/patch）
+# 2. 合入 main 后打标签
+git tag -a v0.2.0 -m "mCompare 0.2.0"
+git push origin main --tags
+# 3. 打包
+npm run dist
+```
+
 ## 快速开始
 
 环境：Windows 10/11，Node.js 20+（开发使用 Node 24）。
@@ -136,9 +154,9 @@ npm start
 
 ```bash
 npm run dist
-# 输出：
-#   release/mCompare-0.1.0.exe        单文件便携版
-#   release/mCompare-0.1.0-setup.exe  安装版（推荐，任务栏 Jump List 多窗口入口依赖安装版）
+# 输出（版本号来自 package.json）：
+#   release/mCompare-<version>.exe        单文件便携版
+#   release/mCompare-<version>-setup.exe  安装版（推荐，任务栏 Jump List 多窗口入口依赖安装版）
 
 # 只打包便携版：
 npm run dist:portable
@@ -178,7 +196,7 @@ npx electron . samples/dirA samples/dirB
 打包后也可以直接：
 
 ```powershell
-.\release\mCompare-0.1.0.exe "$PWD\samples\a.ts" "$PWD\samples\b.ts"
+.\release\mCompare-0.2.0.exe "$PWD\samples\a.ts" "$PWD\samples\b.ts"
 ```
 
 > 提示：`samples/dirA` 与 `samples/dirB` 中的 `sub/inner.txt` 大小相同，快速模式会视为一致；切换到“内容”模式即可检出差异。
