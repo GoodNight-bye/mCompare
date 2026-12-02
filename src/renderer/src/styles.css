@@ -147,6 +147,12 @@ select {
   letter-spacing: 0.2px;
 }
 
+.brand-version {
+  font-size: 10.5px;
+  color: var(--muted);
+  padding-top: 2px;
+}
+
 .tab-strip {
   flex: 1;
   min-width: 0;
