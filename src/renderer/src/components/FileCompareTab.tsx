@@ -3,7 +3,8 @@ import type {
   BinaryData,
   ConnectionView,
   Location,
-  ReadFileResult
+  ReadFileResult,
+  TextFileResult
 } from '../../../shared/types'
 import type { FileTabModel, Notify, Theme } from '../tabs'
 import { errText, formatSize, locKey, sameLocation } from '../utils'
@@ -34,10 +35,15 @@ interface HexData {
 
 function dataInfo(data: ReadFileResult | null): string {
   if (!data) return ''
+  if (data.kind === 'missing') return '不存在'
   if (data.kind === 'text') {
     return `${data.encoding.toUpperCase()}${data.bom ? ' BOM' : ''} · ${formatSize(data.size)}`
   }
   return `二进制 · ${formatSize(data.size)}`
+}
+
+function emptyText(encoding = 'utf8', bom = false): TextFileResult {
+  return { kind: 'text', text: '', encoding, bom, size: 0 }
 }
 
 export default function FileCompareTab({
@@ -111,9 +117,36 @@ export default function FileCompareTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leftKey, rightKey, reloadToken])
 
-  const bothText = leftData?.kind === 'text' && rightData?.kind === 'text'
+  // A missing side is edited as an empty document; saving it creates the
+  // file. Reuse the other side's encoding so copied text is written back in
+  // the same encoding whenever possible.
+  const leftText: TextFileResult | null =
+    leftData?.kind === 'missing'
+      ? emptyText(
+          rightData?.kind === 'text' ? rightData.encoding : 'utf8',
+          rightData?.kind === 'text' ? rightData.bom : false
+        )
+      : leftData?.kind === 'text'
+        ? leftData
+        : null
+  const rightText: TextFileResult | null =
+    rightData?.kind === 'missing'
+      ? emptyText(
+          leftData?.kind === 'text' ? leftData.encoding : 'utf8',
+          leftData?.kind === 'text' ? leftData.bom : false
+        )
+      : rightData?.kind === 'text'
+        ? rightData
+        : null
+  const bothText = Boolean(leftText && rightText)
   const autoHex = leftData?.kind === 'binary' || rightData?.kind === 'binary'
   const effectiveView = viewOverride === 'hex' || autoHex ? 'hex' : 'text'
+  const missingSides = [
+    leftData?.kind === 'missing' ? '左侧' : '',
+    rightData?.kind === 'missing' ? '右侧' : ''
+  ]
+    .filter(Boolean)
+    .join('和')
 
   useEffect(() => {
     if (effectiveView !== 'hex' || !tab.left || !tab.right) {
@@ -241,6 +274,9 @@ export default function FileCompareTab({
         {!autoHex && leftData?.kind === 'text' && (
           <span className="tag subtle">{leftData.encoding.toUpperCase()}</span>
         )}
+        {missingSides && (
+          <span className="tag subtle">{missingSides}文件不存在，保存后会创建</span>
+        )}
         <div className="toolbar-spacer" />
         {dirty && <span className="dirty-dot">未保存</span>}
       </div>
@@ -277,20 +313,28 @@ export default function FileCompareTab({
           </div>
         ) : (
           <>
-            {bothText && leftData?.kind === 'text' && rightData?.kind === 'text' && (
+            {bothText && leftText && rightText && (
               <div
                 className="text-host"
                 style={{ display: effectiveView === 'text' ? 'flex' : 'none' }}
               >
                 <TextDiff
-                  left={{ location: tab.left, data: leftData }}
-                  right={{ location: tab.right, data: rightData }}
+                  left={{ location: tab.left, data: leftText }}
+                  right={{ location: tab.right, data: rightText }}
                   active={active && effectiveView === 'text'}
                   theme={theme}
                   reloadToken={reloadToken}
                   onDirtyChange={handleDirty}
                   registerSave={registerSave}
                   onReload={() => void handleReload()}
+                  onSaved={() => {
+                    if (
+                      leftData?.kind === 'missing' ||
+                      rightData?.kind === 'missing'
+                    ) {
+                      setReloadToken((value) => value + 1)
+                    }
+                  }}
                   notify={notify}
                 />
               </div>

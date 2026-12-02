@@ -17,12 +17,18 @@ export interface BinaryFileResult {
   truncated: boolean
 }
 
-export type ReadFileResult = TextFileResult | BinaryFileResult
+export interface MissingFileResult {
+  kind: 'missing'
+  size: number
+}
+
+export type ReadFileResult = TextFileResult | BinaryFileResult | MissingFileResult
 
 export interface BinaryData {
   base64: string
   size: number
   truncated: boolean
+  missing?: boolean
 }
 
 export type FolderStatus = 'same' | 'different' | 'leftOnly' | 'rightOnly' | 'typeMismatch'

@@ -19,6 +19,7 @@ import type {
 } from '../shared/types'
 import { normalizeSkipPaths } from '../shared/pathUtils'
 import { decodeBuffer, encodeTextChecked } from './encoding'
+import { isMissingFileError } from './fileErrors'
 import { readLocalHead, writeLocalText } from './local'
 import { SshManager } from './ssh'
 import { RecentStore } from './recent'
@@ -124,7 +125,15 @@ export function registerIpc({ ssh, recent, getWindow, getLaunchRequest }: IpcDep
 
   ipcMain.handle('file:read', async (_event, rawLocation: unknown): Promise<ReadFileResult> => {
     const location = requireLocation(rawLocation)
-    const head = await readHead(location, MAX_TEXT_BYTES, ssh)
+    let head: Awaited<ReturnType<typeof readHead>>
+    try {
+      head = await readHead(location, MAX_TEXT_BYTES, ssh)
+    } catch (err) {
+      // A file missing on one side is a normal comparison case (added or
+      // deleted file), not an error: show that side as empty.
+      if (isMissingFileError(err)) return { kind: 'missing', size: 0 }
+      throw err
+    }
     const decoded = decodeBuffer(head.buf)
     if (decoded.binary) {
       const clipped = head.buf.subarray(0, MAX_BINARY_BYTES)
@@ -153,7 +162,15 @@ export function registerIpc({ ssh, recent, getWindow, getLaunchRequest }: IpcDep
       const location = requireLocation(rawLocation)
       const requested = typeof limit === 'number' ? limit : MAX_BINARY_BYTES
       const want = Math.max(1, Math.min(requested || MAX_BINARY_BYTES, 64 * 1024 * 1024))
-      const head = await readHead(location, want, ssh)
+      let head: Awaited<ReturnType<typeof readHead>>
+      try {
+        head = await readHead(location, want, ssh)
+      } catch (err) {
+        if (isMissingFileError(err)) {
+          return { base64: '', size: 0, truncated: false, missing: true }
+        }
+        throw err
+      }
       return {
         base64: head.buf.toString('base64'),
         size: head.size,
