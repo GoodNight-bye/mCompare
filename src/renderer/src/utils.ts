@@ -171,6 +171,16 @@ export function parsePortInput(raw: string): number {
   return port
 }
 
+export function localPathSeparator(platform: string): '\\' | '/' {
+  return platform === 'win32' ? '\\' : '/'
+}
+
+function currentPlatform(): string {
+  return typeof window !== 'undefined' && window.api?.platform
+    ? window.api.platform
+    : 'win32'
+}
+
 export function joinLocation(loc: Location, relPath: string): Location {
   const path = joinLocationPath(loc, relPath)
   return loc.kind === 'local'
@@ -178,10 +188,15 @@ export function joinLocation(loc: Location, relPath: string): Location {
     : { kind: 'remote', connectionId: loc.connectionId, path }
 }
 
-export function joinLocationPath(loc: Location, relPath: string): string {
+export function joinLocationPath(
+  loc: Location,
+  relPath: string,
+  separator: '\\' | '/' = localPathSeparator(currentPlatform())
+): string {
+  const sep = loc.kind === 'remote' ? '/' : separator
   const base = loc.path.replace(/[\\/]+$/, '')
-  const rel = relPath.replace(/^\/+/, '').replace(/\//g, loc.kind === 'local' ? '\\' : '/')
-  return (base === '' && loc.kind === 'remote' ? '' : base) + (loc.kind === 'remote' ? '/' : '\\') + rel
+  const rel = relPath.replace(/^\/+/, '').replace(/\//g, sep)
+  return (base === '' && loc.kind === 'remote' ? '' : base) + sep + rel
 }
 
 export function tabLabel(tab: TabModel): string {

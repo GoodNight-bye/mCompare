@@ -1,6 +1,6 @@
 # mCompare
 
-一个 Windows 下 Beyond Compare 风格的轻量对比工具。按“在 Beyond Compare 基础上做减法”的思路实现，聚焦两条主线：
+一个 Windows / Linux（Ubuntu）下 Beyond Compare 风格的轻量对比工具。按“在 Beyond Compare 基础上做减法”的思路实现，聚焦两条主线：
 
 - **代码文件对比**：按文本打开、语法高亮、可编辑保存；差异按 Beyond Compare 的红蓝语义着色。
 - **远端 ↔ 远端目录对比**：通过 SSH/SFTP 连接两台服务器（或同一服务器的两个目录），递归比较、双向复制/同步。
@@ -78,7 +78,7 @@
 
 ### 集成与交互
 
-- 命令行：`mCompare.exe <左侧> <右侧>`，目录或文件均可。便携版建议传绝对路径。
+- 命令行：Windows 为 `mCompare.exe <左侧> <右侧>`，Linux 为 `mcompare <左侧> <右侧>`，目录或文件均可。便携版/AppImage 建议传绝对路径。
 - 启动参数：`--new-window` 新开窗口；配合 `--new-file` / `--new-folder` 可在新窗口中直接打开空白的文件/文件夹对比标签（任务栏 Jump List 使用的就是这些参数）。
 - 单实例运行：再次启动会把路径交给已运行窗口；配合右键菜单可依次选择两个文件自动组成对比。
 - Windows 资源管理器右键 “Compare with mCompare”（文件 + 文件夹），脚本见下文。
@@ -118,7 +118,7 @@ npm run dist
 
 ## 快速开始
 
-环境：Windows 10/11，Node.js 20+（开发使用 Node 24）。
+环境：Windows 10/11，或 Ubuntu 22.04+（含 WSL2 + WSLg）；Node.js 20+（开发使用 Node 24）。
 
 ```bash
 npm install
@@ -150,26 +150,74 @@ npm run build
 npm start
 ```
 
-打包便携版 + 安装版：
+双平台构建（在对应系统上执行；不要在 Windows 上交叉打 Linux 包）：
 
 ```bash
-npm run dist
+# Windows：便携版 + 安装版
+npm run dist:win
 # 输出（版本号来自 package.json）：
 #   release/mCompare-<version>.exe        单文件便携版
 #   release/mCompare-<version>-setup.exe  安装版（推荐，任务栏 Jump List 多窗口入口依赖安装版）
 
-# 只打包便携版：
+# Linux（Ubuntu）：AppImage + tar.gz
+npm run dist:linux
+# 输出：
+#   release/mCompare-<version>-linux-x64.AppImage
+#   release/mCompare-<version>-linux-x64.tar.gz
+
+# 只打包 Windows 便携版：
 npm run dist:portable
+
+# 当前系统对应目标：
+npm run dist
 ```
 
 > 便携版的启动器会把程序解压到临时目录并锁定该目录，因此再次启动便携版 exe 会等待而不是转发参数。便携版请使用顶栏 `⧉` / `Ctrl+Shift+N` 新开窗口；任务栏右键的“新建窗口 / 新建文件对比 / 新建文件夹对比”由安装版（或未加锁的 unpacked 版本）提供。
 
-> `electron-builder` 首次打包可能需要联网下载 Windows 打包工具；网络受限时可配置镜像后重试。
-> 当前未配置代码签名，首次运行便携版时 Windows SmartScreen 可能提示“未知发布者”，选择“仍要运行”即可。
+> Ubuntu/Linux 运行依赖：`libasound2` 和一款中文字体（推荐 `fonts-noto-cjk`，否则界面中文可能显示为方块）。AppImage 还需要 `libfuse2`，或改用 `tar.gz`。可执行：
+>
+> ```bash
+> bash scripts/install-linux-deps.sh
+> ```
+>
+> 使用 tar.gz：
+>
+> ```bash
+> tar -xzf mCompare-<version>-linux-x64.tar.gz
+> ./mCompare-<version>-linux-x64/mcompare
+> ```
 
-## 右键菜单
+### 在 WSL（Ubuntu 22.04 + WSLg）中使用
 
-先打包并拿到 `mCompare.exe`，然后以当前用户身份注册（无需管理员）：
+需要 Windows 11 的 WSLg 图形支持。安装依赖、解压并运行：
+
+```bash
+cd /mnt/d/code/mine/mCompare
+bash scripts/install-linux-deps.sh          # 可选：安装 libasound2 / fonts-noto-cjk / libfuse2
+mkdir -p ~/mcompare-app
+tar -xzf release/mCompare-0.2.0-linux-x64.tar.gz -C ~/mcompare-app
+~/mcompare-app/mCompare-0.2.0-linux-x64/mcompare
+```
+
+WSL 里如果遇到 Electron 沙箱错误，可在命令后加 `--no-sandbox`（仅建议在个人 WSL 测试环境使用）。
+
+> `electron-builder` 首次打包可能需要联网下载平台打包工具；网络受限时可配置镜像后重试。
+> 当前未配置代码签名，首次运行 Windows 便携版时 SmartScreen 可能提示“未知发布者”，选择“仍要运行”即可。
+
+### 双平台发布（GitHub Actions）
+
+推送 `v*` 标签会触发 `.github/workflows/release.yml`，分别在 `windows-latest` 和 `ubuntu-22.04` 上测试、构建，并把两套产物附加到同一个 GitHub Release：
+
+```bash
+git tag -a v0.2.0 -m "mCompare 0.2.0"
+git push origin main --tags
+```
+
+Release 附件包含 Windows 的便携版/安装版，以及 Linux 的 AppImage/tar.gz。
+
+## Windows 右键菜单（可选）
+
+先打包并拿到 `mCompare.exe`，然后以当前用户身份注册（无需管理员）。Linux 暂未提供文件管理器右键集成：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install-context-menu.ps1 -ExePath "D:\path\to\mCompare.exe"
@@ -232,6 +280,7 @@ src/
     pathUtils.ts 跳过路径规范化与匹配
   **/*.test.ts   Vitest 测试，与源码同目录
 scripts/
+  install-linux-deps.sh           Ubuntu 运行依赖（libasound2 / 中文字体 / libfuse2）
   install-context-menu.ps1 / uninstall-context-menu.ps1
 samples/         演示文件
 ```
@@ -254,11 +303,16 @@ samples/         演示文件
 - 远端路径按 POSIX 规则拼接；若通过 OpenSSH 连接 Windows 服务器，请使用 `/C:/Users/...` 这类路径。
 - 文本编码自动识别，界面暂不提供手动指定/覆盖编码的入口；无 BOM 的少数编码可能识别错误，保存前请确认。
 - 命令行同时传入一个文件和一个文件夹时不会自动打开（文件对比与文件夹对比是两种模式）。
-- 任务栏右键的“新建窗口”等入口依赖 Windows Jump List，目前只在安装版/unpacked 版注册；便携版启动器无法并行启动第二个进程，请使用顶栏 `⧉`、`Ctrl+Shift+N` 或“首页”内的新建入口。
-- 当前仅针对 Windows 构建。
+- 任务栏右键的“新建窗口”等入口依赖 Windows Jump List，目前只在 Windows 安装版/unpacked 版注册；Windows 便携版启动器无法并行启动第二个进程，请使用顶栏 `⧉`、`Ctrl+Shift+N` 或“首页”内的新建入口。Linux 不受影响，可正常使用应用内新窗口。
+- Linux 产物为 AppImage 和 tar.gz；Ubuntu 22.04 运行 AppImage 可能需要安装 `libfuse2`。
+- Linux/WSL 必须装有中文字体（如 `fonts-noto-cjk`），否则中文界面会显示为方块或乱码；这是系统字体问题，不是文本编码问题。
+- 为兼容 Electron 45，Linux 打包跳过 ssh2 的可选原生加速模块 `cpu-features`，ssh2 会自动回退到纯 JS 实现，不影响 SSH 功能。
+- 已在 WSL2 + WSLg 的 Ubuntu 22.04 上验证：源码运行、AppImage（`--appimage-extract-and-run`）和 tar.gz 版本均可启动，Linux 本地路径使用 `/`。
+- Linux 暂未集成文件管理器右键菜单；Windows 的 Jump List/资源管理器集成不适用于 Linux。
+- Linux 下本地路径使用 `/`，远端仍按 POSIX 规则拼接；包含 `:` 或 `\` 的特殊文件名可能受路径安全校验限制。
 
 ## 安全说明
 
-- SSH 密码优先使用操作系统提供的安全存储（Windows DPAPI）加密；若系统不支持，会退化为本地 Base64 保存（仅用于保证功能可用）。
+- SSH 密码优先使用操作系统提供的安全存储（Windows DPAPI / Linux libsecret 等）加密；若系统不支持，会退化为本地 Base64 保存（仅用于保证功能可用，安全性较低）。
 - 首次连接采用 TOFU（Trust On First Use）校验主机指纹；保存后指纹变化会拒绝连接。
 - 本工具不会删除远端文件，复制/同步属于覆盖写操作，执行前均有确认提示。

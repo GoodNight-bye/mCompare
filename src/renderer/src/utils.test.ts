@@ -4,6 +4,7 @@ import {
   displayLocationInput,
   joinLocation,
   joinLocationPath,
+  localPathSeparator,
   locKey,
   parsePortInput,
   resolveLocationInput,
@@ -158,6 +159,18 @@ describe('location helpers', () => {
       kind: 'local',
       path: 'D:/x\\a'
     })
+  })
+
+  it('uses POSIX separators for local paths on Linux', () => {
+    expect(localPathSeparator('linux')).toBe('/')
+    expect(localPathSeparator('win32')).toBe('\\')
+    expect(joinLocationPath({ kind: 'local', path: '/home/user/repo/' }, 'a/b', '/')).toBe(
+      '/home/user/repo/a/b'
+    )
+    expect(
+      joinLocationPath({ kind: 'local', path: '/' }, 'a/b', '/')
+    ).toBe('/a/b')
+    expect(joinLocation(remote('c1', '/'), 'a/b')).toEqual(remote('c1', '/a/b'))
   })
 
   it('compares and keys locations', () => {

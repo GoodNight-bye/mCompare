@@ -95,7 +95,9 @@ export default function Welcome({
         )}
 
         <div className="welcome-footer">
-          <span>命令行：mCompare.exe &lt;左侧&gt; &lt;右侧&gt;</span>
+          <span>
+            命令行：{window.api.platform === 'win32' ? 'mCompare.exe' : 'mcompare'} &lt;左侧&gt; &lt;右侧&gt;
+          </span>
           <span>F7 / Shift+F7 跳转差异</span>
           <span>Ctrl + S 保存</span>
         </div>

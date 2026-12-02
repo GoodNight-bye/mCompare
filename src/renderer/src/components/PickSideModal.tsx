@@ -24,6 +24,7 @@ export default function PickSideModal({
   const initialRemote = initial?.kind === 'remote' ? initial : null
   const initialLocal = initial?.kind === 'local' ? initial : null
   const fallbackConnection = connections[0]?.id || ''
+  const isWindows = window.api.platform === 'win32'
   const [tab, setTab] = useState<'local' | 'remote'>(initialRemote ? 'remote' : 'local')
   const [localPath, setLocalPath] = useState(initialLocal?.path || '')
   const [connectionId, setConnectionId] = useState(
@@ -160,7 +161,15 @@ export default function PickSideModal({
                   <input
                     value={localPath}
                     onChange={(event) => setLocalPath(event.target.value)}
-                    placeholder={mode === 'file' ? 'C:\\path\\to\\file.ts' : 'C:\\path\\to\\folder'}
+                    placeholder={
+                      mode === 'file'
+                        ? isWindows
+                          ? 'C:\\path\\to\\file.ts'
+                          : '/home/user/file.ts'
+                        : isWindows
+                          ? 'C:\\path\\to\\folder'
+                          : '/home/user/folder'
+                    }
                     autoFocus
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') confirm()
