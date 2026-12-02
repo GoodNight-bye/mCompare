@@ -1,8 +1,8 @@
 # mCompare
 
-一个 Windows / Linux（Ubuntu）下 Beyond Compare 风格的轻量对比工具。按“在 Beyond Compare 基础上做减法”的思路实现，聚焦两条主线：
+一个 Windows / Linux（Ubuntu）下的轻量对比工具，只保留高频功能，聚焦两条主线：
 
-- **代码文件对比**：按文本打开、语法高亮、可编辑保存；差异按 Beyond Compare 的红蓝语义着色。
+- **代码文件对比**：按文本打开、语法高亮、可编辑保存；差异按代码变更和注释/排版变更分级着色。
 - **远端 ↔ 远端目录对比**：通过 SSH/SFTP 连接两台服务器（或同一服务器的两个目录），递归比较、双向复制/同步。
 
 ![文本对比](docs/screenshots/text-compare.png)
@@ -12,7 +12,7 @@
 ### 文件对比
 
 - **自动识别**：文本/代码文件用可编辑文本视图打开；二进制文件自动进入十六进制视图，也可手动切换。
-- **红蓝两级差异**（对齐 Beyond Compare 的 important / unimportant 差异）：
+- **红蓝两级差异**：
   - **红色整行**：实际代码内容发生变化。
   - **蓝色整行**：只有注释、缩进、空格等排版变化，代码 token 序列不变。
   - 注释本身按语法高亮显示为蓝色。
@@ -102,7 +102,7 @@
 
 - 采用 SemVer：`MAJOR.MINOR.PATCH`。当前处于 `0.x` 阶段：新增功能升 `MINOR`，修复升 `PATCH`。
 - 版本号的唯一来源是 `package.json`，构建时注入界面，左上角显示 `mCompare vX.Y.Z`。
-- 每个发布版本在 `CHANGELOG.md` 记录变更，并在合入 `main` 后打 git tag（如 `v0.2.0`）。
+- 每个发布版本在 `CHANGELOG.md` 记录变更，并在合入 `main` 后打 git tag（如 `v0.1.0`）。
 - 打包文件名自动带上版本号，不需要手工改 README 或配置。
 
 发布流程：
@@ -110,7 +110,7 @@
 ```bash
 # 1. 修改 package.json 版本并更新 CHANGELOG（或使用 npm version minor/patch）
 # 2. 合入 main 后打标签
-git tag -a v0.2.0 -m "mCompare 0.2.0"
+git tag -a v0.1.0 -m "mCompare 0.1.0"
 git push origin main --tags
 # 3. 打包
 npm run dist
@@ -159,11 +159,12 @@ npm run dist:win
 #   release/mCompare-<version>.exe        单文件便携版
 #   release/mCompare-<version>-setup.exe  安装版（推荐，任务栏 Jump List 多窗口入口依赖安装版）
 
-# Linux（Ubuntu）：AppImage + tar.gz
+# Linux（Ubuntu）：AppImage + tar.gz + deb
 npm run dist:linux
 # 输出：
 #   release/mCompare-<version>-linux-x64.AppImage
 #   release/mCompare-<version>-linux-x64.tar.gz
+#   release/mCompare-<version>-linux-amd64.deb
 
 # 只打包 Windows 便携版：
 npm run dist:portable
@@ -186,6 +187,12 @@ npm run dist
 > tar -xzf mCompare-<version>-linux-x64.tar.gz
 > ./mCompare-<version>-linux-x64/mcompare
 > ```
+>
+> Ubuntu/Debian 推荐直接安装 deb（apt 会自动解析依赖并创建菜单入口）：
+>
+> ```bash
+> sudo apt install ./mCompare-<version>-linux-amd64.deb
+> ```
 
 ### 在 WSL（Ubuntu 22.04 + WSLg）中使用
 
@@ -195,8 +202,8 @@ npm run dist
 cd /mnt/d/code/mine/mCompare
 bash scripts/install-linux-deps.sh          # 可选：安装 libasound2 / fonts-noto-cjk / libfuse2
 mkdir -p ~/mcompare-app
-tar -xzf release/mCompare-0.2.0-linux-x64.tar.gz -C ~/mcompare-app
-~/mcompare-app/mCompare-0.2.0-linux-x64/mcompare
+tar -xzf release/mCompare-0.1.0-linux-x64.tar.gz -C ~/mcompare-app
+~/mcompare-app/mCompare-0.1.0-linux-x64/mcompare
 ```
 
 WSL 里如果遇到 Electron 沙箱错误，可在命令后加 `--no-sandbox`（仅建议在个人 WSL 测试环境使用）。
@@ -209,11 +216,11 @@ WSL 里如果遇到 Electron 沙箱错误，可在命令后加 `--no-sandbox`（
 推送 `v*` 标签会触发 `.github/workflows/release.yml`，分别在 `windows-latest` 和 `ubuntu-22.04` 上测试、构建，并把两套产物附加到同一个 GitHub Release：
 
 ```bash
-git tag -a v0.2.0 -m "mCompare 0.2.0"
+git tag -a v0.1.0 -m "mCompare 0.1.0"
 git push origin main --tags
 ```
 
-Release 附件包含 Windows 的便携版/安装版，以及 Linux 的 AppImage/tar.gz。
+Release 附件包含 Windows 的便携版/安装版，以及 Linux 的 AppImage/tar.gz/deb。
 
 ## Windows 右键菜单（可选）
 
@@ -244,7 +251,7 @@ npx electron . samples/dirA samples/dirB
 打包后也可以直接：
 
 ```powershell
-.\release\mCompare-0.2.0.exe "$PWD\samples\a.ts" "$PWD\samples\b.ts"
+.\release\mCompare-0.1.0.exe "$PWD\samples\a.ts" "$PWD\samples\b.ts"
 ```
 
 > 提示：`samples/dirA` 与 `samples/dirB` 中的 `sub/inner.txt` 大小相同，快速模式会视为一致；切换到“内容”模式即可检出差异。
@@ -304,7 +311,7 @@ samples/         演示文件
 - 文本编码自动识别，界面暂不提供手动指定/覆盖编码的入口；无 BOM 的少数编码可能识别错误，保存前请确认。
 - 命令行同时传入一个文件和一个文件夹时不会自动打开（文件对比与文件夹对比是两种模式）。
 - 任务栏右键的“新建窗口”等入口依赖 Windows Jump List，目前只在 Windows 安装版/unpacked 版注册；Windows 便携版启动器无法并行启动第二个进程，请使用顶栏 `⧉`、`Ctrl+Shift+N` 或“首页”内的新建入口。Linux 不受影响，可正常使用应用内新窗口。
-- Linux 产物为 AppImage 和 tar.gz；Ubuntu 22.04 运行 AppImage 可能需要安装 `libfuse2`。
+- Linux 产物为 AppImage、tar.gz 和 deb；Ubuntu 22.04 运行 AppImage 可能需要安装 `libfuse2`，deb 则由 apt 自动处理依赖。
 - Linux/WSL 必须装有中文字体（如 `fonts-noto-cjk`），否则中文界面会显示为方块或乱码；这是系统字体问题，不是文本编码问题。
 - 为兼容 Electron 45，Linux 打包跳过 ssh2 的可选原生加速模块 `cpu-features`，ssh2 会自动回退到纯 JS 实现，不影响 SSH 功能。
 - 已在 WSL2 + WSLg 的 Ubuntu 22.04 上验证：源码运行、AppImage（`--appimage-extract-and-run`）和 tar.gz 版本均可启动，Linux 本地路径使用 `/`。

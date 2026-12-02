@@ -1,7 +1,7 @@
 {
   "name": "mcompare",
-  "version": "0.2.0",
-  "description": "mCompare - a lightweight Beyond Compare style diff tool",
+  "version": "0.1.0",
+  "description": "mCompare - a lightweight file and folder diff tool",
   "desktopName": "mCompare",
   "main": "./out/main/index.js",
   "author": "mCompare",
@@ -90,15 +90,44 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "category": "Utility",
       "executableName": "mcompare",
       "syncDesktopName": true,
+      "synopsis": "Lightweight file and folder diff tool",
+      "maintainer": "mCompare <286089178@qq.com>",
       "artifactName": "mCompare-${version}-linux-x64.${ext}"
     },
     "appImage": {
       "artifactName": "mCompare-${version}-linux-x64.${ext}"
+    },
+    "deb": {
+      "artifactName": "mCompare-${version}-linux-amd64.${ext}",
+      "maintainer": "mCompare <286089178@qq.com>",
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libasound2 | libasound2t64",
+        "libgbm1"
+      ],
+      "recommends": [
+        "libappindicator3-1",
+        "fonts-noto-cjk"
+      ]
     }
   }
 }

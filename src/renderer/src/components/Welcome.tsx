@@ -28,7 +28,7 @@ export default function Welcome({
           <div className="welcome-logo">m</div>
           <div>
             <h1>mCompare</h1>
-            <p>Beyond Compare 风格的轻量对比工具</p>
+            <p>轻量级文件 / 文件夹对比工具</p>
           </div>
         </div>
 
