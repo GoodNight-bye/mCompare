@@ -52,6 +52,7 @@ jobs:
           path: |
             release/*.AppImage
             release/*.tar.gz
+            release/*.deb
           if-no-files-found: error
 
   publish:
