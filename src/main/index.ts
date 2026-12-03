@@ -28,6 +28,12 @@ function parseOptions(): { appPath: string; execPath: string } {
   return { appPath: app.getAppPath(), execPath: process.execPath }
 }
 
+function appIconPath(): string {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'icon.png')
+    : path.join(app.getAppPath(), 'build', 'icon.png')
+}
+
 function targetWindow(): BrowserWindow | null {
   const focused = BrowserWindow.getFocusedWindow()
   if (focused && !focused.isDestroyed()) return focused
@@ -54,6 +60,7 @@ function createWindow(launchRequest: LaunchRequest = { kind: 'none', paths: [] }
     show: false,
     backgroundColor: '#111318',
     title: 'mCompare',
+    icon: appIconPath(),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),

@@ -1,6 +1,10 @@
 # mCompare
 
+<img src="build/icon.png" alt="mCompare icon" width="72" height="72" align="left" />
+
 一个 Windows / Linux（Ubuntu）下的轻量对比工具，只保留高频功能，聚焦两条主线：
+
+<br clear="left" />
 
 - **代码文件对比**：按文本打开、语法高亮、可编辑保存；差异按代码变更和注释/排版变更分级着色。
 - **远端 ↔ 远端目录对比**：通过 SSH/SFTP 连接两台服务器（或同一服务器的两个目录），递归比较、双向复制/同步。
@@ -102,7 +106,7 @@
 
 - 采用 SemVer：`MAJOR.MINOR.PATCH`。当前处于 `0.x` 阶段：新增功能升 `MINOR`，修复升 `PATCH`。
 - 版本号的唯一来源是 `package.json`，构建时注入界面，左上角显示 `mCompare vX.Y.Z`。
-- 每个发布版本在 `CHANGELOG.md` 记录变更，并在合入 `main` 后打 git tag（如 `v0.1.0`）。
+- 每个发布版本在 `CHANGELOG.md` 记录变更，并在合入 `main` 后打 git tag（如 `v0.1.1`）。
 - 打包文件名自动带上版本号，不需要手工改 README 或配置。
 
 发布流程：
@@ -110,7 +114,7 @@
 ```bash
 # 1. 修改 package.json 版本并更新 CHANGELOG（或使用 npm version minor/patch）
 # 2. 合入 main 后打标签
-git tag -a v0.1.0 -m "mCompare 0.1.0"
+git tag -a v0.1.1 -m "mCompare 0.1.1"
 git push origin main --tags
 # 3. 打包
 npm run dist
@@ -202,8 +206,8 @@ npm run dist
 cd /mnt/d/code/mine/mCompare
 bash scripts/install-linux-deps.sh          # 可选：安装 libasound2 / fonts-noto-cjk / libfuse2
 mkdir -p ~/mcompare-app
-tar -xzf release/mCompare-0.1.0-linux-x64.tar.gz -C ~/mcompare-app
-~/mcompare-app/mCompare-0.1.0-linux-x64/mcompare
+tar -xzf release/mCompare-0.1.1-linux-x64.tar.gz -C ~/mcompare-app
+~/mcompare-app/mCompare-0.1.1-linux-x64/mcompare
 ```
 
 WSL 里如果遇到 Electron 沙箱错误，可在命令后加 `--no-sandbox`（仅建议在个人 WSL 测试环境使用）。
@@ -216,7 +220,7 @@ WSL 里如果遇到 Electron 沙箱错误，可在命令后加 `--no-sandbox`（
 推送 `v*` 标签会触发 `.github/workflows/release.yml`，分别在 `windows-latest` 和 `ubuntu-22.04` 上测试、构建，并把两套产物附加到同一个 GitHub Release：
 
 ```bash
-git tag -a v0.1.0 -m "mCompare 0.1.0"
+git tag -a v0.1.1 -m "mCompare 0.1.1"
 git push origin main --tags
 ```
 
@@ -251,7 +255,7 @@ npx electron . samples/dirA samples/dirB
 打包后也可以直接：
 
 ```powershell
-.\release\mCompare-0.1.0.exe "$PWD\samples\a.ts" "$PWD\samples\b.ts"
+.\release\mCompare-0.1.1.exe "$PWD\samples\a.ts" "$PWD\samples\b.ts"
 ```
 
 > 提示：`samples/dirA` 与 `samples/dirB` 中的 `sub/inner.txt` 大小相同，快速模式会视为一致；切换到“内容”模式即可检出差异。
@@ -286,6 +290,9 @@ src/
     globs.ts     共享 glob 编译器（主进程与渲染进程行为一致）
     pathUtils.ts 跳过路径规范化与匹配
   **/*.test.ts   Vitest 测试，与源码同目录
+build/
+  icon.svg                       图标矢量源文件
+  icon.png / icons/              Windows/Linux 图标资源
 scripts/
   install-linux-deps.sh           Ubuntu 运行依赖（libasound2 / 中文字体 / libfuse2）
   install-context-menu.ps1 / uninstall-context-menu.ps1

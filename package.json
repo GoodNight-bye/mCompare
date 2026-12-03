@@ -1,6 +1,6 @@
 {
   "name": "mcompare",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "mCompare - a lightweight file and folder diff tool",
   "desktopName": "mCompare",
   "main": "./out/main/index.js",
@@ -51,7 +51,14 @@
       "package.json",
       "!node_modules/cpu-features/**"
     ],
+    "extraResources": [
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ],
     "win": {
+      "icon": "build/icon.png",
       "target": [
         {
           "target": "portable",
@@ -100,6 +107,7 @@
       ],
       "category": "Utility",
       "executableName": "mcompare",
+      "icon": "build/icons",
       "syncDesktopName": true,
       "synopsis": "Lightweight file and folder diff tool",
       "maintainer": "mCompare <286089178@qq.com>",
