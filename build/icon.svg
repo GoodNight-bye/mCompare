@@ -16,25 +16,18 @@
     <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
       <feDropShadow dx="0" dy="20" stdDeviation="26" flood-color="#14245a" flood-opacity="0.30"/>
     </filter>
-    <clipPath id="left-half">
-      <rect x="0" y="0" width="506" height="1024"/>
-    </clipPath>
-    <clipPath id="right-half">
-      <rect x="518" y="0" width="506" height="1024"/>
-    </clipPath>
   </defs>
 
   <rect x="48" y="48" width="928" height="928" rx="216" fill="url(#tile)" filter="url(#shadow)"/>
   <rect x="48" y="48" width="928" height="928" rx="216" fill="url(#glow)"/>
   <rect x="48" y="48" width="928" height="928" rx="216" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="6"/>
 
-  <rect x="184" y="238" width="300" height="548" rx="88" fill="url(#pane)"/>
-  <rect x="540" y="238" width="300" height="548" rx="88" fill="url(#pane)"/>
+  <rect x="180" y="236" width="288" height="552" rx="86" fill="url(#pane)"/>
+  <rect x="556" y="236" width="288" height="552" rx="86" fill="url(#pane)"/>
 
-  <g fill="none" stroke="#ffffff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round">
-    <path clip-path="url(#left-half)" d="M292 704 V452 C292 348 386 320 452 358 C486 378 500 412 500 452 V704"/>
-    <path clip-path="url(#right-half)" d="M500 452 C500 348 594 320 660 358 C694 378 708 412 708 452 V704"/>
-  </g>
+  <rect x="238" y="382" width="548" height="92" rx="46" fill="#ffffff"/>
+  <rect x="238" y="550" width="548" height="92" rx="46" fill="#ffffff" fill-opacity="0.92"/>
+  <path d="M650 244 L374 780" stroke="#f4f8ff" stroke-width="92" stroke-linecap="round"/>
 
   <path d="M820 178 l10 30 30 10 -30 10 -10 30 -10 -30 -30 -10 30 -10z" fill="#ffffff" fill-opacity="0.96"/>
   <circle cx="820" cy="218" r="46" fill="#ffffff" fill-opacity="0.10"/>
