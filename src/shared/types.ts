@@ -169,6 +169,7 @@ export interface AppApi {
   skipScanPath(scanId: string, relPath: string): void
   onScanProgress(cb: (event: ScanProgressEvent) => void): () => void
   copyText(text: string): void
+  readClipboard(): Promise<string>
   copyNode(source: Location, relPath: string, target: Location): Promise<void>
   remoteList(connectionId: string, path: string): Promise<RemoteEntry[]>
   listRecent(): Promise<RecentEntry[]>

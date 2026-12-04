@@ -5,6 +5,7 @@ import { basename, formatTime, locationLabel } from '../utils'
 interface Props {
   onCreateFile: () => void
   onCreateFolder: () => void
+  onCreateSnippet: () => void
   onConnections: () => void
   recent: RecentEntry[]
   connections: ConnectionView[]
@@ -15,6 +16,7 @@ interface Props {
 export default function Welcome({
   onCreateFile,
   onCreateFolder,
+  onCreateSnippet,
   onConnections,
   recent,
   connections,
@@ -48,6 +50,14 @@ export default function Welcome({
               递归比较两个目录，标记相同、不同、仅左侧、仅右侧；支持双向复制和整目录同步，可连接 SSH 远端。
             </span>
             <span className="card-shortcut">Ctrl + Shift + O</span>
+          </button>
+          <button className="welcome-card" onClick={onCreateSnippet}>
+            <span className="card-icon">✎</span>
+            <span className="card-title">文本片段</span>
+            <span className="card-text">
+              直接粘贴两段临时内容进行对比，不涉及文件，也不会保存到磁盘。适合快速比较命令、配置和报错。
+            </span>
+            <span className="card-shortcut">Ctrl + Alt + V</span>
           </button>
           <button className="welcome-card" onClick={onConnections}>
             <span className="card-icon">⌁</span>

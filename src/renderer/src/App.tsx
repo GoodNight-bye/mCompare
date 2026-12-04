@@ -5,10 +5,17 @@ import type {
   Location,
   RecentEntry
 } from '../../shared/types'
-import type { FileTabModel, FolderTabModel, TabModel, Theme } from './tabs'
+import type {
+  FileTabModel,
+  FolderTabModel,
+  SnippetTabModel,
+  TabModel,
+  Theme
+} from './tabs'
 import { errText, joinLocation, locationLabel, tabLabel } from './utils'
 import FileCompareTab from './components/FileCompareTab'
 import FolderCompareTab from './components/FolderCompareTab'
+import SnippetCompareTab from './components/SnippetCompareTab'
 import ConnectionModal from './components/ConnectionModal'
 import HistoryModal from './components/HistoryModal'
 import Welcome from './components/Welcome'
@@ -68,6 +75,13 @@ export default function App(): JSX.Element {
     return tab.id
   }, [])
 
+  const newSnippetTab = useCallback((leftText = '', rightText = '') => {
+    const tab: SnippetTabModel = { id: nextId(), kind: 'snippet', leftText, rightText }
+    setTabs((prev) => [...prev, tab])
+    setActiveId(tab.id)
+    return tab.id
+  }, [])
+
   const loadConnections = useCallback(async () => {
     try {
       setConnections(await window.api.listConnections())
@@ -110,7 +124,10 @@ export default function App(): JSX.Element {
   }, [])
 
   const updateTab = useCallback(
-    (id: string, patch: Partial<FileTabModel> | Partial<FolderTabModel>) => {
+    (
+      id: string,
+      patch: Partial<FileTabModel> | Partial<FolderTabModel> | Partial<SnippetTabModel>
+    ) => {
       setTabs((prev) =>
         prev.map((tab) => (tab.id === id ? ({ ...tab, ...patch } as TabModel) : tab))
       )
@@ -139,7 +156,7 @@ export default function App(): JSX.Element {
         if (missing) {
           setTabs((prev) =>
             prev.map((tab) => {
-              if (tab.id !== active.id) return tab
+              if (tab.id !== active.id || tab.kind === 'snippet') return tab
               const currentLeft = tab.left
               const left = currentLeft ?? locations[0]
               const right =
@@ -187,6 +204,19 @@ export default function App(): JSX.Element {
 
   const closeTab = useCallback(
     async (id: string) => {
+      const closing = tabsRef.current.find((tab) => tab.id === id)
+      if (
+        closing?.kind === 'snippet' &&
+        (closing.leftText.length > 0 || closing.rightText.length > 0)
+      ) {
+        const ok = await window.api.confirm({
+          title: '关闭文本片段',
+          message: '临时文本不会写入文件，关闭后内容会丢失。',
+          confirmLabel: '关闭',
+          danger: true
+        })
+        if (!ok) return
+      }
       if (dirtyRef.current[id]) {
         const result = await window.api.confirmThree({
           title: '关闭标签页',
@@ -257,14 +287,32 @@ export default function App(): JSX.Element {
     return window.api.onCloseRequest(() => {
       void (async () => {
         const dirtyIds = Object.keys(dirtyRef.current).filter((id) => dirtyRef.current[id])
+        const snippets = tabsRef.current.filter(
+          (tab) =>
+            tab.kind === 'snippet' &&
+            (tab.leftText.length > 0 || tab.rightText.length > 0)
+        ).length
         if (dirtyIds.length === 0) {
+          if (snippets > 0) {
+            const ok = await window.api.confirm({
+              title: '退出 mCompare',
+              message: `有 ${snippets} 个文本片段尚未保存。`,
+              detail: '临时文本不会写入文件，退出后会丢失。',
+              confirmLabel: '退出',
+              danger: true
+            })
+            if (ok) window.api.closeWindow()
+            return
+          }
           window.api.closeWindow()
           return
         }
         const result = await window.api.confirmThree({
           title: '退出 mCompare',
           message: `有 ${dirtyIds.length} 个标签页存在未保存的修改。`,
-          detail: '退出前是否保存这些修改？',
+          detail:
+            '退出前是否保存这些修改？' +
+            (snippets > 0 ? `\n\n另有 ${snippets} 个临时文本片段不会保存。` : ''),
           confirmLabel: '保存并退出'
         })
         if (result === 'cancel') return
@@ -312,6 +360,9 @@ export default function App(): JSX.Element {
       } else if (key === 'n' && event.shiftKey) {
         event.preventDefault()
         window.api.newWindow()
+      } else if (key === 'v' && event.altKey) {
+        event.preventDefault()
+        newSnippetTab()
       } else if (event.key === 'Tab') {
         const current = tabsRef.current
         if (current.length === 0) return
@@ -329,7 +380,7 @@ export default function App(): JSX.Element {
     }
     window.addEventListener('keydown', handler, true)
     return () => window.removeEventListener('keydown', handler, true)
-  }, [closeTab, newFileTab, newFolderTab, notify])
+  }, [closeTab, newFileTab, newFolderTab, newSnippetTab, notify])
 
   const showWelcome = tabs.length === 0 || activeId === ''
 
@@ -358,11 +409,17 @@ export default function App(): JSX.Element {
               key={tab.id}
               className={'tab' + (tab.id === activeId ? ' active' : '')}
               onClick={() => setActiveId(tab.id)}
-              title={`${tab.left ? locationLabel(tab.left, connections) : '未选择'} ↔ ${
-                tab.right ? locationLabel(tab.right, connections) : '未选择'
-              }`}
+              title={
+                tab.kind === 'snippet'
+                  ? '临时文本对比（不会写入文件）'
+                  : `${tab.left ? locationLabel(tab.left, connections) : '未选择'} ↔ ${
+                      tab.right ? locationLabel(tab.right, connections) : '未选择'
+                    }`
+              }
             >
-              <span className="tab-icon">{tab.kind === 'file' ? '⇄' : '▤'}</span>
+              <span className="tab-icon">
+                {tab.kind === 'file' ? '⇄' : tab.kind === 'folder' ? '▤' : '✎'}
+              </span>
               <span className="tab-label">{tabLabel(tab)}</span>
               {dirty[tab.id] && <span className="tab-dot" />}
               <button
@@ -381,6 +438,13 @@ export default function App(): JSX.Element {
         <div className="header-actions">
           <button className="btn" onClick={() => newFileTab()} title="新建文件对比 (Ctrl+O)">
             <span className="btn-mark">⇄</span> 文件对比
+          </button>
+          <button
+            className="btn"
+            onClick={() => newSnippetTab()}
+            title="粘贴两段临时文本进行对比 (Ctrl+Alt+V)"
+          >
+            <span className="btn-mark">✎</span> 文本片段
           </button>
           <button
             className="btn"
@@ -413,6 +477,7 @@ export default function App(): JSX.Element {
           <Welcome
             onCreateFile={() => newFileTab()}
             onCreateFolder={() => newFolderTab()}
+            onCreateSnippet={() => newSnippetTab()}
             onConnections={() => setConnModal(true)}
             recent={recent}
             connections={connections}
@@ -432,6 +497,7 @@ export default function App(): JSX.Element {
                 theme={theme}
                 connections={connections}
                 onChange={(patch) => updateTab(tab.id, patch)}
+                onCreateSnippet={() => newSnippetTab()}
                 onManageConnections={() => setConnModal(true)}
                 onDirtyChange={(value) =>
                   setDirty((prev) =>
@@ -444,7 +510,7 @@ export default function App(): JSX.Element {
                 }}
                 notify={notify}
               />
-            ) : (
+            ) : tab.kind === 'folder' ? (
               <FolderCompareTab
                 tab={tab}
                 active={tab.id === activeId}
@@ -455,6 +521,14 @@ export default function App(): JSX.Element {
                 onRemember={(leftLoc, rightLoc) => {
                   void remember('folder', leftLoc, rightLoc)
                 }}
+                notify={notify}
+              />
+            ) : (
+              <SnippetCompareTab
+                tab={tab}
+                active={tab.id === activeId}
+                theme={theme}
+                onChange={(patch) => updateTab(tab.id, patch)}
                 notify={notify}
               />
             )}

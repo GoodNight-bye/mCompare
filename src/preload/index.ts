@@ -70,6 +70,7 @@ const api: AppApi = {
   copyText: (text: string) => {
     ipcRenderer.send('clipboard:write', text)
   },
+  readClipboard: () => ipcRenderer.invoke('clipboard:read') as Promise<string>,
   copyNode: (source: Location, relPath: string, target: Location) =>
     ipcRenderer.invoke('folder:copy', source, relPath, target) as Promise<void>,
   listRecent: () => ipcRenderer.invoke('recent:list') as Promise<RecentEntry[]>,

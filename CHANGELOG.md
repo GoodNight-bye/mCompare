@@ -2,6 +2,15 @@
 
 本项目的版本号遵循 [Semantic Versioning](https://semver.org/)，版本来源为 `package.json`，界面左上角会显示当前版本。
 
+## [0.1.1] - 2026-12-03
+
+### Added
+
+- 新增“文本片段”对比：直接粘贴两段临时文本，不读写文件，支持剪贴板粘贴、交换、清空和双向复制。
+- 新增应用图标，覆盖 Windows 可执行文件/安装包、Linux 桌面图标和窗口图标。
+- 新增 MIT `LICENSE`。
+- 新增 GitHub Actions CI：在 Windows 和 Ubuntu 上对 push/PR 运行测试、typecheck 和构建。
+
 ## [0.1.0] - 2026-12-02
 
 首个公开版本。

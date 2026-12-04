@@ -218,6 +218,8 @@ export function registerIpc({ ssh, recent, getWindow, getLaunchRequest }: IpcDep
     if (typeof text === 'string' && text.length > 0) clipboard.writeText(text)
   })
 
+  ipcMain.handle('clipboard:read', () => clipboard.readText())
+
   ipcMain.handle(
     'folder:scan',
     async (

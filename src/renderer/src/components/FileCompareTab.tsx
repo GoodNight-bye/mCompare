@@ -21,6 +21,7 @@ interface Props {
   theme: Theme
   connections: ConnectionView[]
   onChange: (patch: Partial<FileTabModel>) => void
+  onCreateSnippet?: () => void
   onManageConnections: () => void
   onDirtyChange: (dirty: boolean) => void
   registerSave: (fn: (() => Promise<void>) | null) => void
@@ -52,6 +53,7 @@ export default function FileCompareTab({
   theme,
   connections,
   onChange,
+  onCreateSnippet,
   onManageConnections,
   onDirtyChange,
   registerSave,
@@ -294,6 +296,11 @@ export default function FileCompareTab({
               <button className="btn" onClick={() => setPickerSide('right')}>
                 选择右侧文件
               </button>
+              {onCreateSnippet && (
+                <button className="btn" onClick={onCreateSnippet}>
+                  粘贴文本对比
+                </button>
+              )}
             </div>
           </div>
         ) : loading ? (
