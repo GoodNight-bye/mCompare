@@ -208,5 +208,11 @@ describe('location helpers', () => {
         view: 'auto'
       })
     ).toBe('x.ts ↔ y.ts')
+    expect(tabLabel({ id: '1', kind: 'snippet', leftText: '', rightText: '' })).toBe(
+      '文本片段'
+    )
+    expect(
+      tabLabel({ id: '1', kind: 'snippet', leftText: 'first line\nsecond', rightText: '' })
+    ).toBe('first line')
   })
 })

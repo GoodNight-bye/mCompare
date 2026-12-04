@@ -15,6 +15,13 @@ export interface FolderTabModel {
   right: Location | null
 }
 
-export type TabModel = FileTabModel | FolderTabModel
+export interface SnippetTabModel {
+  id: string
+  kind: 'snippet'
+  leftText: string
+  rightText: string
+}
+
+export type TabModel = FileTabModel | FolderTabModel | SnippetTabModel
 export type Theme = 'dark' | 'light'
 export type Notify = (text: string, kind?: 'info' | 'success' | 'error') => void

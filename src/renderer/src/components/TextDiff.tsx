@@ -21,6 +21,9 @@ interface Props {
   registerSave: (fn: (() => Promise<void>) | null) => void
   onReload: () => void
   onSaved?: () => void
+  /** Ephemeral snippets have no file to save; hide save/reload actions. */
+  ephemeral?: boolean
+  onContentChange?: (side: 'left' | 'right', text: string) => void
   notify: Notify
 }
 
@@ -72,6 +75,8 @@ export default function TextDiff(props: Props): JSX.Element {
     registerSave,
     onReload,
     onSaved,
+    ephemeral = false,
+    onContentChange,
     notify,
     reloadToken
   } = props
@@ -88,8 +93,8 @@ export default function TextDiff(props: Props): JSX.Element {
   const savedRef = useRef({ left: left.data.text, right: right.data.text })
   const leftLocKey = locKey(left.location)
   const rightLocKey = locKey(right.location)
-  const callbacksRef = useRef({ onDirtyChange, registerSave, notify, onSaved })
-  callbacksRef.current = { onDirtyChange, registerSave, notify, onSaved }
+  const callbacksRef = useRef({ onDirtyChange, registerSave, notify, onSaved, onContentChange })
+  callbacksRef.current = { onDirtyChange, registerSave, notify, onSaved, onContentChange }
 
   const [dirtyLeft, setDirtyLeft] = useState(false)
   const [dirtyRight, setDirtyRight] = useState(false)
@@ -315,7 +320,7 @@ export default function TextDiff(props: Props): JSX.Element {
     }
 
     const saveAll = (): Promise<void> => saveSide('both')
-    callbacksRef.current.registerSave(saveAll)
+    if (!ephemeral) callbacksRef.current.registerSave(saveAll)
 
     const diffListener = editor.onDidUpdateDiff(() => {
       applyDecorations()
@@ -328,8 +333,14 @@ export default function TextDiff(props: Props): JSX.Element {
         }
       }
     })
-    const origContent = original.onDidChangeContent(onContentChanged)
-    const modContent = modified.onDidChangeContent(onContentChanged)
+    const origContent = original.onDidChangeContent(() => {
+      onContentChanged()
+      callbacksRef.current.onContentChange?.('left', original.getValue())
+    })
+    const modContent = modified.onDidChangeContent(() => {
+      onContentChanged()
+      callbacksRef.current.onContentChange?.('right', modified.getValue())
+    })
     const initialTimer = window.setTimeout(applyDecorations, 220)
 
     lastDirty.left = false
@@ -513,36 +524,50 @@ export default function TextDiff(props: Props): JSX.Element {
           />
           并排
         </label>
-        <button className="btn tiny" onClick={onReload}>
-          重新加载
-        </button>
+        {!ephemeral && (
+          <button className="btn tiny" onClick={onReload}>
+            重新加载
+          </button>
+        )}
         <button
           className="btn tiny"
           onClick={() => doCopy('right')}
-          title="把左侧内容复制到右侧编辑器（保存后写入右侧文件）"
+          title={
+            ephemeral
+              ? '把左侧内容复制到右侧编辑器'
+              : '把左侧内容复制到右侧编辑器（保存后写入右侧文件）'
+          }
         >
           左 → 右
         </button>
         <button
           className="btn tiny"
           onClick={() => doCopy('left')}
-          title="把右侧内容复制到左侧编辑器（保存后写入左侧文件）"
+          title={
+            ephemeral
+              ? '把右侧内容复制到左侧编辑器'
+              : '把右侧内容复制到左侧编辑器（保存后写入左侧文件）'
+          }
         >
           右 → 左
         </button>
-        <button className="btn tiny" disabled={!dirtyLeft} onClick={() => doSave('left')}>
-          保存左侧
-        </button>
-        <button className="btn tiny" disabled={!dirtyRight} onClick={() => doSave('right')}>
-          保存右侧
-        </button>
-        <button
-          className="btn tiny primary"
-          disabled={!dirtyLeft && !dirtyRight}
-          onClick={() => doSave('both')}
-        >
-          全部保存
-        </button>
+        {!ephemeral && (
+          <>
+            <button className="btn tiny" disabled={!dirtyLeft} onClick={() => doSave('left')}>
+              保存左侧
+            </button>
+            <button className="btn tiny" disabled={!dirtyRight} onClick={() => doSave('right')}>
+              保存右侧
+            </button>
+            <button
+              className="btn tiny primary"
+              disabled={!dirtyLeft && !dirtyRight}
+              onClick={() => doSave('both')}
+            >
+              全部保存
+            </button>
+          </>
+        )}
       </div>
       {!hasLineDiffs && (
         <div className={'diff-notice ' + (byteLevelDiff ? 'warn' : 'ok')}>

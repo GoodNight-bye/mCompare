@@ -200,6 +200,10 @@ export function joinLocationPath(
 }
 
 export function tabLabel(tab: TabModel): string {
+  if (tab.kind === 'snippet') {
+    const first = (tab.leftText || tab.rightText).trim().split(/\r?\n/)[0] || ''
+    return first ? first.slice(0, 32) : '文本片段'
+  }
   const left = tab.left ? basename(tab.left.path) : '未选择'
   const right = tab.right ? basename(tab.right.path) : '未选择'
   const which = tab.kind === 'file' ? '文件' : '文件夹'

@@ -660,6 +660,11 @@ select {
   color: var(--muted);
 }
 
+.snippet-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+
 .filter-summary {
   display: flex;
   align-items: center;
@@ -1296,7 +1301,7 @@ select {
 
 .welcome-cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
   gap: 16px;
 }
 
