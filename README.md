@@ -20,6 +20,8 @@
   - **红色整行**：实际代码内容发生变化。
   - **蓝色整行**：只有注释、缩进、空格等排版变化，代码 token 序列不变。
   - 注释本身按语法高亮显示为蓝色。
+- **行内精确差异**：红色/蓝色行内，实际变化的 token 会用更深的红色/蓝色标出，不用再逐字找差异。
+- **光标行详情**：点击任意一行后，底部显示左右对应行号和完整内容；用方向键移动光标时详情会跟随。插入/删除行会标为“无对应行”，长行可滚动查看。
 - **全部 / 仅差异**：仅差异模式会折叠未修改区域，只保留差异行及其上下文；上下文行数可选 0/1/2/3/5/10。
 - 行号可显示/隐藏；在仅差异模式下行号仍保持原文件行号。上下文行数无论调大还是调小都会立即重新计算。
 - Monaco 编辑器：双栏并排、行内编辑、查找、撤销重做、同步滚动、差异概览条。
@@ -108,7 +110,7 @@
 
 - 采用 SemVer：`MAJOR.MINOR.PATCH`。当前处于 `0.x` 阶段：新增功能升 `MINOR`，修复升 `PATCH`。
 - 版本号的唯一来源是 `package.json`，构建时注入界面，左上角显示 `mCompare vX.Y.Z`。
-- 每个发布版本在 `CHANGELOG.md` 记录变更，并在合入 `main` 后打 git tag（如 `v0.1.1`）。
+- 每个发布版本在 `CHANGELOG.md` 记录变更，并在合入 `main` 后打 git tag（如 `v0.1.2`）。
 - 打包文件名自动带上版本号，不需要手工改 README 或配置。
 
 发布流程：
@@ -116,7 +118,7 @@
 ```bash
 # 1. 修改 package.json 版本并更新 CHANGELOG（或使用 npm version minor/patch）
 # 2. 合入 main 后打标签
-git tag -a v0.1.1 -m "mCompare 0.1.1"
+git tag -a v0.1.2 -m "mCompare 0.1.2"
 git push origin main --tags
 # 3. 打包
 npm run dist
@@ -179,6 +181,14 @@ npm run dist:portable
 npm run dist
 ```
 
+每次 `dist` / `dist:win` / `dist:linux` 都会先清理 `release/` 中对应平台的旧产物，再开始构建，避免旧版本残留：
+
+- `dist:win`：只清理 Windows 旧包，保留 Linux 包
+- `dist:linux`：只清理 Linux 旧包，保留 Windows 包
+- `dist`：清空整个 `release/` 后构建当前系统
+
+如果 `release/` 里的 exe 正在运行，Windows 会拒绝删除，脚本会提示先关闭 mCompare。
+
 > 便携版的启动器会把程序解压到临时目录并锁定该目录，因此再次启动便携版 exe 会等待而不是转发参数。便携版请使用顶栏 `⧉` / `Ctrl+Shift+N` 新开窗口；任务栏右键的“新建窗口 / 新建文件对比 / 新建文件夹对比”由安装版（或未加锁的 unpacked 版本）提供。
 
 > Ubuntu/Linux 运行依赖：`libasound2` 和一款中文字体（推荐 `fonts-noto-cjk`，否则界面中文可能显示为方块）。AppImage 还需要 `libfuse2`，或改用 `tar.gz`。可执行：
@@ -208,8 +218,8 @@ npm run dist
 cd /mnt/d/code/mine/mCompare
 bash scripts/install-linux-deps.sh          # 可选：安装 libasound2 / fonts-noto-cjk / libfuse2
 mkdir -p ~/mcompare-app
-tar -xzf release/mCompare-0.1.1-linux-x64.tar.gz -C ~/mcompare-app
-~/mcompare-app/mCompare-0.1.1-linux-x64/mcompare
+tar -xzf release/mCompare-0.1.2-linux-x64.tar.gz -C ~/mcompare-app
+~/mcompare-app/mCompare-0.1.2-linux-x64/mcompare
 ```
 
 WSL 里如果遇到 Electron 沙箱错误，可在命令后加 `--no-sandbox`（仅建议在个人 WSL 测试环境使用）。
@@ -222,7 +232,7 @@ WSL 里如果遇到 Electron 沙箱错误，可在命令后加 `--no-sandbox`（
 推送 `v*` 标签会触发 `.github/workflows/release.yml`，分别在 `windows-latest` 和 `ubuntu-22.04` 上测试、构建，并把两套产物附加到同一个 GitHub Release：
 
 ```bash
-git tag -a v0.1.1 -m "mCompare 0.1.1"
+git tag -a v0.1.2 -m "mCompare 0.1.2"
 git push origin main --tags
 ```
 
@@ -257,7 +267,7 @@ npx electron . samples/dirA samples/dirB
 打包后也可以直接：
 
 ```powershell
-.\release\mCompare-0.1.1.exe "$PWD\samples\a.ts" "$PWD\samples\b.ts"
+.\release\mCompare-0.1.2.exe "$PWD\samples\a.ts" "$PWD\samples\b.ts"
 ```
 
 > 提示：`samples/dirA` 与 `samples/dirB` 中的 `sub/inner.txt` 大小相同，快速模式会视为一致；切换到“内容”模式即可检出差异。
@@ -296,6 +306,7 @@ build/
   icon.svg                       图标矢量源文件
   icon.png / icons/              Windows/Linux 图标资源
 scripts/
+  clean-release.mjs               构建前清理对应平台的旧产物
   install-linux-deps.sh           Ubuntu 运行依赖（libasound2 / 中文字体 / libfuse2）
   install-context-menu.ps1 / uninstall-context-menu.ps1
 samples/         演示文件

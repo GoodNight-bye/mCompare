@@ -1,14 +1,33 @@
-import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type JSX,
+  type ReactNode
+} from 'react'
 import type { Location, TextFileResult } from '../../../shared/types'
 import type { Notify } from '../tabs'
 import { languageForPath, monaco, monacoTheme } from '../monaco'
 import { useSetting } from '../settings'
 import { errText, formatSize, locKey } from '../utils'
+import { buildLineMaps } from '../lineAlignment'
+import { diffLineRanges, type OffsetRange } from '../lineDiff'
 import OverviewStrip, { type DiffBlock } from './OverviewStrip'
 
 export interface TextSideRef {
   location: Location
   data: TextFileResult
+}
+
+interface HoverDetail {
+  leftLine: number | null
+  rightLine: number | null
+  leftText: string | null
+  rightText: string | null
+  leftRanges: OffsetRange[]
+  rightRanges: OffsetRange[]
+  important: boolean
 }
 
 interface Props {
@@ -107,6 +126,9 @@ export default function TextDiff(props: Props): JSX.Element {
   const [hasLineDiffs, setHasLineDiffs] = useState(true)
   const [blocks, setBlocks] = useState<DiffBlock[]>([])
   const [totalLines, setTotalLines] = useState(1)
+  const [hover, setHover] = useState<HoverDetail | null>(null)
+  const hoverKeyRef = useRef('')
+  const detailActiveRef = useRef<'left' | 'right' | null>(null)
 
   const eolLeft = left.data.text.includes('\r\n') ? 'CRLF' : 'LF'
   const eolRight = right.data.text.includes('\r\n') ? 'CRLF' : 'LF'
@@ -165,6 +187,10 @@ export default function TextDiff(props: Props): JSX.Element {
     editor.setModel({ original, modified })
     editorRef.current = editor
 
+    setHover(null)
+    hoverKeyRef.current = ''
+    detailActiveRef.current = null
+
     const origEditor = editor.getOriginalEditor()
     const modEditor = editor.getModifiedEditor()
     const lineNumbers = showLineNumbers ? 'on' : 'off'
@@ -198,6 +224,9 @@ export default function TextDiff(props: Props): JSX.Element {
           const mark: LineMark = important ? 2 : 1
           origFlags[i] = mark
           modFlags[i] = mark
+          const ranges = diffLineRanges(origLines[i], modLines[i])
+          addInlineDecorations(origDecos, oStart + i, ranges.left, important)
+          addInlineDecorations(modDecos, mStart + i, ranges.right, important)
         }
         for (let i = paired; i < origLines.length; i++) {
           origFlags[i] = origSigs[i].length > 0 ? 2 : 1
@@ -245,6 +274,48 @@ export default function TextDiff(props: Props): JSX.Element {
     const onContentChanged = (): void => {
       syncDirty()
       scheduleDecorations()
+      setHover(null)
+      hoverKeyRef.current = ''
+    }
+
+    const showHover = (side: 'left' | 'right', line: number | null): void => {
+      if (!line || line < 1) return
+      const key = `${side}:${line}`
+      if (hoverKeyRef.current === key) return
+      hoverKeyRef.current = key
+      const changes = editor.getLineChanges() || []
+      const maps = buildLineMaps(changes, original.getLineCount(), modified.getLineCount())
+      let leftLine: number | null = null
+      let rightLine: number | null = null
+      if (side === 'left') {
+        leftLine = line
+        rightLine = maps.leftToRight.get(line) ?? null
+      } else {
+        rightLine = line
+        leftLine = maps.rightToLeft.get(line) ?? null
+      }
+      if (leftLine !== null && leftLine > original.getLineCount()) leftLine = null
+      if (rightLine !== null && rightLine > modified.getLineCount()) rightLine = null
+      const leftText = leftLine === null ? null : original.getLineContent(leftLine)
+      const rightText = rightLine === null ? null : modified.getLineContent(rightLine)
+      const leftSig = leftText === null ? '' : lineSignatures([leftText], langLeft)[0]
+      const rightSig = rightText === null ? '' : lineSignatures([rightText], langRight)[0]
+      const both = leftText !== null && rightText !== null
+      const important = both
+        ? leftSig !== rightSig
+        : (leftText !== null ? leftSig : rightSig).length > 0
+      const ranges = both
+        ? diffLineRanges(leftText, rightText)
+        : { left: [], right: [] }
+      setHover({
+        leftLine,
+        rightLine,
+        leftText,
+        rightText,
+        leftRanges: ranges.left,
+        rightRanges: ranges.right,
+        important
+      })
     }
 
     const saveSide = async (which: 'left' | 'right' | 'both'): Promise<void> => {
@@ -341,6 +412,30 @@ export default function TextDiff(props: Props): JSX.Element {
       onContentChanged()
       callbacksRef.current.onContentChange?.('right', modified.getValue())
     })
+    const activate = (
+      side: 'left' | 'right',
+      targetLine: number | null | undefined,
+      fallbackLine: number | null | undefined
+    ): void => {
+      detailActiveRef.current = side
+      showHover(side, targetLine ?? fallbackLine ?? null)
+    }
+    const origDown = origEditor.onMouseDown((event) => {
+      activate('left', event.target.position?.lineNumber, origEditor.getPosition()?.lineNumber)
+    })
+    const modDown = modEditor.onMouseDown((event) => {
+      activate('right', event.target.position?.lineNumber, modEditor.getPosition()?.lineNumber)
+    })
+    const origCursor = origEditor.onDidChangeCursorPosition((event) => {
+      if (detailActiveRef.current === 'left') {
+        showHover('left', event.position.lineNumber)
+      }
+    })
+    const modCursor = modEditor.onDidChangeCursorPosition((event) => {
+      if (detailActiveRef.current === 'right') {
+        showHover('right', event.position.lineNumber)
+      }
+    })
     const initialTimer = window.setTimeout(applyDecorations, 220)
 
     lastDirty.left = false
@@ -355,6 +450,10 @@ export default function TextDiff(props: Props): JSX.Element {
       diffListener.dispose()
       origContent.dispose()
       modContent.dispose()
+      origDown.dispose()
+      modDown.dispose()
+      origCursor.dispose()
+      modCursor.dispose()
       origDecorations.clear()
       modDecorations.clear()
       editor.dispose()
@@ -590,11 +689,122 @@ export default function TextDiff(props: Props): JSX.Element {
           onJump={(line) => actionsRef.current?.jump(line)}
         />
       </div>
+      {hover && (
+        <div className="hover-detail" aria-live="polite">
+          <div className="hover-detail-bar">
+            <span>光标行详情</span>
+            <button
+              type="button"
+              className="hover-detail-close"
+              onClick={() => {
+                detailActiveRef.current = null
+                hoverKeyRef.current = ''
+                setHover(null)
+              }}
+              title="关闭"
+            >
+              ×
+            </button>
+          </div>
+          <div className="hover-detail-grid">
+            <HoverSide
+              label="左"
+              line={hover.leftLine}
+              text={hover.leftText}
+              ranges={hover.leftRanges}
+              important={hover.important}
+            />
+            <HoverSide
+              label="右"
+              line={hover.rightLine}
+              text={hover.rightText}
+              ranges={hover.rightRanges}
+              important={hover.important}
+            />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
+function HoverSide({
+  label,
+  line,
+  text,
+  ranges,
+  important
+}: {
+  label: string
+  line: number | null
+  text: string | null
+  ranges: OffsetRange[]
+  important: boolean
+}): JSX.Element {
+  return (
+    <div className="hover-detail-side">
+      <div className="hover-detail-head">
+        <span>{line === null ? `${label} · 无对应行` : `${label} · 第 ${line} 行`}</span>
+      </div>
+      <div className="hover-detail-text">
+        {text === null ? (
+          <span className="hover-detail-empty">无对应行</span>
+        ) : text === '' ? (
+          <span className="hover-detail-empty">（空行）</span>
+        ) : (
+          renderHoverText(text, ranges, important)
+        )}
+      </div>
+    </div>
+  )
+}
+
+function renderHoverText(
+  text: string,
+  ranges: OffsetRange[],
+  important: boolean
+): ReactNode[] {
+  const parts: ReactNode[] = []
+  let cursor = 0
+  ranges.forEach((range, index) => {
+    const start = Math.max(cursor, Math.min(text.length, range.start))
+    const end = Math.max(start, Math.min(text.length, range.end))
+    if (start > cursor) parts.push(text.slice(cursor, start))
+    if (end > start) {
+      parts.push(
+        <mark
+          key={`hover-${index}`}
+          className={important ? 'hover-mark-important' : 'hover-mark-unimportant'}
+        >
+          {text.slice(start, end)}
+        </mark>
+      )
+    }
+    cursor = end
+  })
+  if (cursor < text.length) parts.push(text.slice(cursor))
+  return parts
+}
+
 type LineMark = 0 | 1 | 2
+
+function addInlineDecorations(
+  out: monaco.editor.IModelDeltaDecoration[],
+  lineNumber: number,
+  ranges: OffsetRange[],
+  important: boolean
+): void {
+  if (lineNumber <= 0) return
+  for (const range of ranges) {
+    if (range.end <= range.start) continue
+    out.push({
+      range: new monaco.Range(lineNumber, range.start + 1, lineNumber, range.end + 1),
+      options: {
+        inlineClassName: important ? 'mc-token-important' : 'mc-token-unimportant'
+      }
+    })
+  }
+}
 
 function addRangeDecorations(
   out: monaco.editor.IModelDeltaDecoration[],

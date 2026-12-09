@@ -1,6 +1,6 @@
 {
   "name": "mcompare",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "mCompare - a lightweight file and folder diff tool",
   "desktopName": "mCompare",
   "main": "./out/main/index.js",
@@ -11,12 +11,13 @@
     "start": "electron-vite preview",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "dist": "electron-vite build && electron-builder --publish never",
-    "dist:win": "electron-vite build && electron-builder --win --publish never",
-    "dist:linux": "electron-vite build && electron-builder --linux --publish never",
-    "dist:portable": "electron-vite build && electron-builder --win portable --publish never",
+    "dist": "node scripts/clean-release.mjs all && electron-vite build && electron-builder --publish never",
+    "dist:win": "node scripts/clean-release.mjs win && electron-vite build && electron-builder --win --publish never",
+    "dist:linux": "node scripts/clean-release.mjs linux && electron-vite build && electron-builder --linux --publish never",
+    "dist:portable": "node scripts/clean-release.mjs win && electron-vite build && electron-builder --win portable --publish never",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "clean:release": "node scripts/clean-release.mjs all"
   },
   "dependencies": {
     "chardet": "^2.2.0",
