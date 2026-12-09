@@ -1,6 +1,6 @@
 {
   "name": "mcompare",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "mCompare - a lightweight file and folder diff tool",
   "desktopName": "mCompare",
   "main": "./out/main/index.js",
