@@ -181,6 +181,14 @@ npm run dist:portable
 npm run dist
 ```
 
+每次 `dist` / `dist:win` / `dist:linux` 都会先清理 `release/` 中对应平台的旧产物，再开始构建，避免旧版本残留：
+
+- `dist:win`：只清理 Windows 旧包，保留 Linux 包
+- `dist:linux`：只清理 Linux 旧包，保留 Windows 包
+- `dist`：清空整个 `release/` 后构建当前系统
+
+如果 `release/` 里的 exe 正在运行，Windows 会拒绝删除，脚本会提示先关闭 mCompare。
+
 > 便携版的启动器会把程序解压到临时目录并锁定该目录，因此再次启动便携版 exe 会等待而不是转发参数。便携版请使用顶栏 `⧉` / `Ctrl+Shift+N` 新开窗口；任务栏右键的“新建窗口 / 新建文件对比 / 新建文件夹对比”由安装版（或未加锁的 unpacked 版本）提供。
 
 > Ubuntu/Linux 运行依赖：`libasound2` 和一款中文字体（推荐 `fonts-noto-cjk`，否则界面中文可能显示为方块）。AppImage 还需要 `libfuse2`，或改用 `tar.gz`。可执行：
@@ -298,6 +306,7 @@ build/
   icon.svg                       图标矢量源文件
   icon.png / icons/              Windows/Linux 图标资源
 scripts/
+  clean-release.mjs               构建前清理对应平台的旧产物
   install-linux-deps.sh           Ubuntu 运行依赖（libasound2 / 中文字体 / libfuse2）
   install-context-menu.ps1 / uninstall-context-menu.ps1
 samples/         演示文件
