@@ -128,6 +128,7 @@ export default function TextDiff(props: Props): JSX.Element {
   const [totalLines, setTotalLines] = useState(1)
   const [hover, setHover] = useState<HoverDetail | null>(null)
   const hoverKeyRef = useRef('')
+  const detailActiveRef = useRef<'left' | 'right' | null>(null)
 
   const eolLeft = left.data.text.includes('\r\n') ? 'CRLF' : 'LF'
   const eolRight = right.data.text.includes('\r\n') ? 'CRLF' : 'LF'
@@ -188,6 +189,7 @@ export default function TextDiff(props: Props): JSX.Element {
 
     setHover(null)
     hoverKeyRef.current = ''
+    detailActiveRef.current = null
 
     const origEditor = editor.getOriginalEditor()
     const modEditor = editor.getModifiedEditor()
@@ -410,11 +412,29 @@ export default function TextDiff(props: Props): JSX.Element {
       onContentChanged()
       callbacksRef.current.onContentChange?.('right', modified.getValue())
     })
-    const origMove = origEditor.onMouseMove((event) => {
-      showHover('left', event.target.position?.lineNumber ?? null)
+    const activate = (
+      side: 'left' | 'right',
+      targetLine: number | null | undefined,
+      fallbackLine: number | null | undefined
+    ): void => {
+      detailActiveRef.current = side
+      showHover(side, targetLine ?? fallbackLine ?? null)
+    }
+    const origDown = origEditor.onMouseDown((event) => {
+      activate('left', event.target.position?.lineNumber, origEditor.getPosition()?.lineNumber)
     })
-    const modMove = modEditor.onMouseMove((event) => {
-      showHover('right', event.target.position?.lineNumber ?? null)
+    const modDown = modEditor.onMouseDown((event) => {
+      activate('right', event.target.position?.lineNumber, modEditor.getPosition()?.lineNumber)
+    })
+    const origCursor = origEditor.onDidChangeCursorPosition((event) => {
+      if (detailActiveRef.current === 'left') {
+        showHover('left', event.position.lineNumber)
+      }
+    })
+    const modCursor = modEditor.onDidChangeCursorPosition((event) => {
+      if (detailActiveRef.current === 'right') {
+        showHover('right', event.position.lineNumber)
+      }
     })
     const initialTimer = window.setTimeout(applyDecorations, 220)
 
@@ -430,8 +450,10 @@ export default function TextDiff(props: Props): JSX.Element {
       diffListener.dispose()
       origContent.dispose()
       modContent.dispose()
-      origMove.dispose()
-      modMove.dispose()
+      origDown.dispose()
+      modDown.dispose()
+      origCursor.dispose()
+      modCursor.dispose()
       origDecorations.clear()
       modDecorations.clear()
       editor.dispose()
@@ -670,11 +692,12 @@ export default function TextDiff(props: Props): JSX.Element {
       {hover && (
         <div className="hover-detail" aria-live="polite">
           <div className="hover-detail-bar">
-            <span>悬停行详情</span>
+            <span>光标行详情</span>
             <button
               type="button"
               className="hover-detail-close"
               onClick={() => {
+                detailActiveRef.current = null
                 hoverKeyRef.current = ''
                 setHover(null)
               }}
