@@ -1502,6 +1502,28 @@ select {
   height: min(680px, 88vh);
 }
 
+.reauth-modal {
+  width: min(480px, 94vw);
+}
+
+.reauth-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reauth-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.reauth-body .form-actions {
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+
 .modal-header {
   display: flex;
   align-items: flex-start;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react'
 import type {
   ConnectionView,
   LaunchRequest,
@@ -18,6 +18,8 @@ import FolderCompareTab from './components/FolderCompareTab'
 import SnippetCompareTab from './components/SnippetCompareTab'
 import ConnectionModal from './components/ConnectionModal'
 import HistoryModal from './components/HistoryModal'
+import ReauthModal from './components/ReauthModal'
+import { setReauthHandler } from './reauth'
 import Welcome from './components/Welcome'
 import { setMonacoTheme } from './monaco'
 
@@ -37,6 +39,8 @@ export default function App(): JSX.Element {
   )
   const [connModal, setConnModal] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [reauthId, setReauthId] = useState<string | null>(null)
+  const reauthResolverRef = useRef<((ok: boolean) => void) | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [dirty, setDirty] = useState<Record<string, boolean>>({})
 
@@ -89,6 +93,30 @@ export default function App(): JSX.Element {
       /* ignore */
     }
   }, [])
+
+  const requestReauth = useCallback((connectionId: string): Promise<boolean> => {
+    return new Promise<boolean>((resolve) => {
+      reauthResolverRef.current?.(false)
+      reauthResolverRef.current = resolve
+      setReauthId(connectionId)
+    })
+  }, [])
+
+  const finishReauth = useCallback((ok: boolean) => {
+    setReauthId(null)
+    const resolve = reauthResolverRef.current
+    reauthResolverRef.current = null
+    resolve?.(ok)
+  }, [])
+
+  useLayoutEffect(() => {
+    setReauthHandler(requestReauth)
+    return () => {
+      setReauthHandler(null)
+      reauthResolverRef.current?.(false)
+      reauthResolverRef.current = null
+    }
+  }, [requestReauth])
 
   useEffect(() => {
     void loadConnections()
@@ -542,6 +570,18 @@ export default function App(): JSX.Element {
           onClose={() => setConnModal(false)}
           onChanged={loadConnections}
           notify={notify}
+        />
+      )}
+
+      {reauthId && (
+        <ReauthModal
+          connectionId={reauthId}
+          connections={connections}
+          onCancel={() => finishReauth(false)}
+          onSaved={async () => {
+            await loadConnections()
+            finishReauth(true)
+          }}
         />
       )}
 

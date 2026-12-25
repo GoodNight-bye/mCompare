@@ -6,7 +6,9 @@ import type {
   ReadFileResult,
   TextFileResult
 } from '../../../shared/types'
+import { friendlySshError, sshAuthConnectionId } from '../../../shared/sshAuth'
 import type { FileTabModel, Notify, Theme } from '../tabs'
+import { requestSshReauth } from '../reauth'
 import { errText, formatSize, locKey, sameLocation } from '../utils'
 import HexCompare from './HexCompare'
 import LocationBar from './LocationBar'
@@ -64,6 +66,7 @@ export default function FileCompareTab({
   const [rightData, setRightData] = useState<ReadFileResult | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [authConnectionId, setAuthConnectionId] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
   const [viewOverride, setViewOverride] = useState<'text' | 'hex' | null>(null)
   const [hexData, setHexData] = useState<HexData | null>(null)
@@ -98,6 +101,7 @@ export default function FileCompareTab({
     let cancelled = false
     setLoading(true)
     setError('')
+    setAuthConnectionId(null)
     setLeftData(null)
     setRightData(null)
     Promise.all([window.api.readFile(tab.left), window.api.readFile(tab.right)])
@@ -108,9 +112,19 @@ export default function FileCompareTab({
         setLoading(false)
         rememberRef.current(tab.left!, tab.right!)
       })
-      .catch((err) => {
+      .catch(async (err) => {
         if (cancelled) return
-        setError(errText(err))
+        const connectionId = sshAuthConnectionId(err)
+        if (connectionId) {
+          setAuthConnectionId(connectionId)
+          const ok = await requestSshReauth(connectionId)
+          if (cancelled) return
+          if (ok) {
+            setReloadToken((value) => value + 1)
+            return
+          }
+        }
+        setError(friendlySshError(err))
         setLoading(false)
       })
     return () => {
@@ -168,9 +182,19 @@ export default function FileCompareTab({
         setHexData({ left, right })
         setHexLoading(false)
       })
-      .catch((err) => {
+      .catch(async (err) => {
         if (cancelled) return
-        setHexError(errText(err))
+        const connectionId = sshAuthConnectionId(err)
+        if (connectionId) {
+          setAuthConnectionId(connectionId)
+          const ok = await requestSshReauth(connectionId)
+          if (cancelled) return
+          if (ok) {
+            setReloadToken((value) => value + 1)
+            return
+          }
+        }
+        setHexError(friendlySshError(err))
         setHexLoading(false)
       })
     return () => {
@@ -206,6 +230,17 @@ export default function FileCompareTab({
     onChange(side === 'left' ? { left: location } : { right: location })
     setPickerSide(null)
     return true
+  }
+
+  const retryAfterReauth = async (): Promise<void> => {
+    if (!authConnectionId) return
+    const ok = await requestSshReauth(authConnectionId)
+    if (ok) {
+      setError('')
+      setHexError('')
+      setLoading(true)
+      setReloadToken((value) => value + 1)
+    }
   }
 
   const handleReload = async (): Promise<void> => {
@@ -310,7 +345,12 @@ export default function FileCompareTab({
           </div>
         ) : error && effectiveView !== 'hex' ? (
           <div className="center-state error">
-            <div>读取失败：{error}</div>
+            <div>{authConnectionId ? 'SSH 认证失败：' : '读取失败：'}{error}</div>
+            {authConnectionId && (
+              <button className="btn primary" onClick={() => void retryAfterReauth()}>
+                重新输入密码
+              </button>
+            )}
             <button className="btn" onClick={() => setReloadToken((value) => value + 1)}>
               重试
             </button>
@@ -355,7 +395,12 @@ export default function FileCompareTab({
                   </div>
                 ) : hexError ? (
                   <div className="center-state error">
-                    <div>读取失败：{hexError}</div>
+                    <div>{authConnectionId ? 'SSH 认证失败：' : '读取失败：'}{hexError}</div>
+                    {authConnectionId && (
+                      <button className="btn primary" onClick={() => void retryAfterReauth()}>
+                        重新输入密码
+                      </button>
+                    )}
                     <button className="btn" onClick={() => setReloadToken((value) => value + 1)}>
                       重试
                     </button>

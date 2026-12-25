@@ -15,7 +15,9 @@ import type {
   ScanProgressEntry
 } from '../../../shared/types'
 import { isSkippedByAny, normalizeRelativePath } from '../../../shared/pathUtils'
+import { friendlySshError, sshAuthConnectionId } from '../../../shared/sshAuth'
 import type { FolderTabModel, Notify } from '../tabs'
+import { requestSshReauth } from '../reauth'
 import { useSetting } from '../settings'
 import {
   allDirPaths,
@@ -66,6 +68,7 @@ export default function FolderCompareTab({
   const [scan, setScan] = useState<FolderScanResult | null>(null)
   const [scanning, setScanning] = useState(false)
   const [error, setError] = useState('')
+  const [authConnectionId, setAuthConnectionId] = useState<string | null>(null)
   const [mode, setMode] = useSetting<'quick' | 'content'>('folder.mode', 'quick')
   const [viewMode, setViewMode] = useSetting<'all' | 'diff'>('folder.viewMode', 'all')
   const [refreshNonce, setRefreshNonce] = useState(0)
@@ -163,6 +166,7 @@ export default function FolderCompareTab({
         : `${Date.now()}-${Math.random().toString(36).slice(2)}`
     setScanning(true)
     setError('')
+    setAuthConnectionId(null)
     activeScanIdRef.current = scanId
     setScanFilters(filters)
     setScanSkips(skipsForScan)
@@ -214,13 +218,23 @@ export default function FolderCompareTab({
         setProgress(null)
         rememberRef.current(tab.left!, tab.right!)
       })
-      .catch((err) => {
+      .catch(async (err) => {
         if (cancelled) return
         const message = errText(err)
         if (message.includes('SCAN_CANCELLED')) return
+        const connectionId = sshAuthConnectionId(err)
+        if (connectionId) {
+          setAuthConnectionId(connectionId)
+          const ok = await requestSshReauth(connectionId)
+          if (cancelled) return
+          if (ok) {
+            setRefreshNonce((value) => value + 1)
+            return
+          }
+        }
         settled = true
         if (activeScanIdRef.current === scanId) activeScanIdRef.current = null
-        setError(message)
+        setError(friendlySshError(err))
         setScan(null)
         clearLiveTimer()
         setLiveTree(null)
@@ -286,6 +300,16 @@ export default function FolderCompareTab({
   }
 
   const refresh = (): void => setRefreshNonce((value) => value + 1)
+
+  const retryAfterReauth = async (): Promise<void> => {
+    if (!authConnectionId) return
+    const ok = await requestSshReauth(authConnectionId)
+    if (ok) {
+      setError('')
+      setAuthConnectionId(null)
+      setRefreshNonce((value) => value + 1)
+    }
+  }
 
   const applyFilters = (): void => {
     setFilters({ include: splitMasks(includeText), exclude: splitMasks(excludeText) })
@@ -709,7 +733,12 @@ export default function FolderCompareTab({
               ))}
             {error && !scanning ? (
           <div className="center-state error">
-            <div>扫描失败：{error}</div>
+            <div>{authConnectionId ? 'SSH 认证失败：' : '扫描失败：'}{error}</div>
+            {authConnectionId && (
+              <button className="btn primary" onClick={() => void retryAfterReauth()}>
+                重新输入密码
+              </button>
+            )}
             <button className="btn" onClick={refresh}>
               重试
             </button>
