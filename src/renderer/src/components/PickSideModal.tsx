@@ -1,5 +1,7 @@
 import { useEffect, useState, type JSX } from 'react'
 import type { ConnectionView, Location, RemoteEntry } from '../../../shared/types'
+import { friendlySshError, sshAuthConnectionId } from '../../../shared/sshAuth'
+import { requestSshReauth } from '../reauth'
 import { errText, formatSize } from '../utils'
 
 interface Props {
@@ -37,6 +39,7 @@ export default function PickSideModal({
   const [entries, setEntries] = useState<RemoteEntry[]>([])
   const [remoteLoading, setRemoteLoading] = useState(false)
   const [remoteError, setRemoteError] = useState('')
+  const [authConnectionId, setAuthConnectionId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -61,6 +64,7 @@ export default function PickSideModal({
     let cancelled = false
     setRemoteLoading(true)
     setRemoteError('')
+    setAuthConnectionId(null)
     window.api
       .remoteList(connectionId, remotePath || '/')
       .then((list) => {
@@ -68,9 +72,19 @@ export default function PickSideModal({
         setEntries(mode === 'dir' ? list.filter((entry) => entry.type === 'dir') : list)
         setRemoteLoading(false)
       })
-      .catch((err) => {
+      .catch(async (err) => {
         if (cancelled) return
-        setRemoteError(errText(err))
+        const authId = sshAuthConnectionId(err)
+        if (authId) {
+          setAuthConnectionId(authId)
+          const ok = await requestSshReauth(authId)
+          if (cancelled) return
+          if (ok) {
+            setBrowseNonce((value) => value + 1)
+            return
+          }
+        }
+        setRemoteError(friendlySshError(err))
         setEntries([])
         setRemoteLoading(false)
       })
@@ -235,7 +249,28 @@ export default function PickSideModal({
                   <div className="remote-list">
                     {remoteLoading && <div className="list-state">正在读取目录…</div>}
                     {!remoteLoading && remoteError && (
-                      <div className="list-state error">{remoteError}</div>
+                      <div className="list-state error">
+                        <div>
+                          {authConnectionId ? 'SSH 认证失败：' : ''}
+                          {remoteError}
+                        </div>
+                        {authConnectionId && (
+                          <button
+                            className="btn tiny"
+                            onClick={() => {
+                              void requestSshReauth(authConnectionId).then((ok) => {
+                                if (ok) {
+                                  setRemoteError('')
+                                  setRemoteLoading(true)
+                                  setBrowseNonce((value) => value + 1)
+                                }
+                              })
+                            }}
+                          >
+                            重新输入密码
+                          </button>
+                        )}
+                      </div>
                     )}
                     {!remoteLoading && !remoteError && entries.length === 0 && (
                       <div className="list-state">目录为空</div>

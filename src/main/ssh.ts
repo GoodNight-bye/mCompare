@@ -6,6 +6,7 @@ import crypto from 'node:crypto'
 import { readJsonFile, writeJsonFileAtomic } from './jsonStore'
 import { Client, type SFTPWrapper, type FileEntry } from 'ssh2'
 import type { ConnectionInput, ConnectionView, RemoteEntry } from '../shared/types'
+import { isSshAuthFailure, sshAuthFailureError } from '../shared/sshAuth'
 import { MAX_SCAN_DEPTH, type BufferResult, type SideEntry, type WalkOptions } from './local'
 
 interface StoredConnection {
@@ -154,6 +155,9 @@ export class SshManager {
       item.passwordSecret = this.seal(input.password)
     }
     this.persist()
+    // Credentials or endpoint may have changed; do not keep a session that
+    // was opened with the old configuration.
+    this.closeSession(item.id)
     return this.toView(item)
   }
 
@@ -271,19 +275,27 @@ export class SshManager {
     if (!password) {
       throw new Error(endpointMatches ? '请输入密码' : '主机或用户名已改变，请重新输入密码')
     }
-    const client = await this.connectWith({
-      host,
-      port,
-      username,
-      password,
-      expectedFingerprint: endpointMatches ? stored!.hostKey : undefined,
-      onTrustFingerprint: endpointMatches
-        ? (fingerprint) => {
-            stored!.hostKey = fingerprint
-            this.persist()
-          }
-        : undefined
-    })
+    let client: Client
+    try {
+      client = await this.connectWith({
+        host,
+        port,
+        username,
+        password,
+        expectedFingerprint: endpointMatches ? stored!.hostKey : undefined,
+        onTrustFingerprint: endpointMatches
+          ? (fingerprint) => {
+              stored!.hostKey = fingerprint
+              this.persist()
+            }
+          : undefined
+      })
+    } catch (error) {
+      if (isSshAuthFailure(error)) {
+        throw new Error('SSH 密码错误或认证失败，请重新输入密码')
+      }
+      throw error
+    }
     client.end()
   }
 
@@ -307,20 +319,26 @@ export class SshManager {
     const password = this.unseal(cfg.passwordSecret)
     if (!password) throw new Error(`连接 ${cfg.name} 缺少密码，请编辑连接并重新输入`)
     const expectedPasswordSecret = cfg.passwordSecret
-    const client = await this.connectWith({
-      host: cfg.host,
-      port: cfg.port,
-      username: cfg.username,
-      password,
-      expectedFingerprint: cfg.hostKey,
-      onTrustFingerprint: (fingerprint) => {
-        const current = this.connections.find((c) => c.id === id)
-        if (current === cfg) {
-          cfg.hostKey = fingerprint
-          this.persist()
+    let client: Client
+    try {
+      client = await this.connectWith({
+        host: cfg.host,
+        port: cfg.port,
+        username: cfg.username,
+        password,
+        expectedFingerprint: cfg.hostKey,
+        onTrustFingerprint: (fingerprint) => {
+          const current = this.connections.find((c) => c.id === id)
+          if (current === cfg) {
+            cfg.hostKey = fingerprint
+            this.persist()
+          }
         }
-      }
-    })
+      })
+    } catch (error) {
+      if (isSshAuthFailure(error)) throw sshAuthFailureError(id)
+      throw error
+    }
     let sftp: SFTPWrapper
     try {
       sftp = await new Promise<SFTPWrapper>((resolve, reject) => {
